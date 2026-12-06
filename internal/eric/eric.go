@@ -1,0 +1,219 @@
+// Package eric loads ELSTER's ERiC library (libericapi.so) without cgo and runs its single-threaded API on one
+// locked OS thread.
+package eric
+
+import (
+	"errors"
+	"fmt"
+	"path/filepath"
+	"runtime"
+	"unsafe"
+
+	"github.com/ebitengine/purego"
+)
+
+const (
+	flagValidate = 1 << 1
+	flagSend     = 1 << 2
+	flagPrint    = 1 << 5
+
+	statusOK = 0
+)
+
+type printParams struct {
+	version     uint32
+	preview     uint32
+	duplex      uint32
+	pdfName     *byte
+	footer      *byte
+	callback    uintptr
+	callbackArg uintptr
+}
+
+type cryptoParams struct {
+	version     uint32
+	certificate uint32
+	pin         *byte
+}
+
+type api struct {
+	initialise       func(pluginPath, logPath string) int32
+	shutdown         func() int32
+	process          func(data, dataTypeVersion string, flags uint32, print *printParams, crypto *cryptoParams, result, serverResponse uintptr) int32
+	errorText        func(code int32, buffer uintptr) int32
+	openCertificate  func(handle *uint32, container *byte, size uint32, password string) int32
+	closeCertificate func(handle uint32) int32
+	bufferCreate     func() uintptr
+	bufferFree       func(buffer uintptr) int32
+	bufferContent    func(buffer uintptr) *byte
+	bufferLength     func(buffer uintptr) uint32
+}
+
+// Request is one EricBearbeiteVorgang call.
+type Request struct {
+	XML             string
+	DataTypeVersion string
+	Send            bool
+	PDFPath         string
+}
+
+// Result is what ERiC returned. Code 0 means success; a validation or server error has a code and its text.
+type Result struct {
+	Code           int32
+	Message        string
+	Result         string
+	ServerResponse string
+}
+
+// Certificate is an ELSTER software certificate (PKCS#12) and its PIN, used to sign and authenticate a send.
+type Certificate struct {
+	PKCS12 []byte
+	PIN    string
+}
+
+// Library is a loaded ERiC. All calls go through one goroutine locked to its OS thread.
+type Library struct {
+	jobs chan func(*api)
+}
+
+// Open loads libericapi.so from libDir, initialises it with logDir and keeps it loaded until Close.
+func Open(libDir, logDir string) (*Library, error) {
+	ready := make(chan error, 1)
+	l := &Library{jobs: make(chan func(*api))}
+	go l.run(libDir, logDir, ready)
+	if err := <-ready; err != nil {
+		return nil, err
+	}
+	return l, nil
+}
+
+func (l *Library) run(libDir, logDir string, ready chan<- error) {
+	runtime.LockOSThread()
+	handle, err := purego.Dlopen(filepath.Join(libDir, "libericapi.so"), purego.RTLD_NOW|purego.RTLD_GLOBAL)
+	if err != nil {
+		ready <- fmt.Errorf("load libericapi.so: %w", err)
+		return
+	}
+	a := &api{}
+	for name, fn := range map[string]any{
+		"EricInitialisiere":             &a.initialise,
+		"EricBeende":                    &a.shutdown,
+		"EricBearbeiteVorgang":          &a.process,
+		"EricHoleFehlerText":            &a.errorText,
+		"EricZertifikatOeffnenAusBytes": &a.openCertificate,
+		"EricCloseHandleToCertificate":  &a.closeCertificate,
+		"EricRueckgabepufferErzeugen":   &a.bufferCreate,
+		"EricRueckgabepufferFreigeben":  &a.bufferFree,
+		"EricRueckgabepufferInhalt":     &a.bufferContent,
+		"EricRueckgabepufferLaenge":     &a.bufferLength,
+	} {
+		purego.RegisterLibFunc(fn, handle, name)
+	}
+	if rc := a.initialise(libDir, logDir); rc != statusOK {
+		ready <- fmt.Errorf("EricInitialisiere: %d %s", rc, a.text(rc))
+		return
+	}
+	ready <- nil
+	for job := range l.jobs {
+		job(a)
+	}
+	a.shutdown()
+}
+
+// Close shuts ERiC down.
+func (l *Library) Close() { close(l.jobs) }
+
+func (l *Library) do(fn func(*api)) {
+	done := make(chan struct{})
+	l.jobs <- func(a *api) {
+		defer close(done)
+		fn(a)
+	}
+	<-done
+}
+
+// Process validates the data set and, with Send, transmits it signed with cert. With PDFPath set, ERiC prints the
+// return (a preview watermark unless it was sent).
+func (l *Library) Process(req Request, cert *Certificate) (Result, error) {
+	if req.Send && (cert == nil || len(cert.PKCS12) == 0) {
+		return Result{}, errors.New("sending needs a certificate")
+	}
+	var res Result
+	var err error
+	l.do(func(a *api) { res, err = a.run(req, cert) })
+	return res, err
+}
+
+func (a *api) run(req Request, cert *Certificate) (Result, error) {
+	flags := uint32(flagValidate)
+	var print *printParams
+	var pdfName []byte
+	if req.PDFPath != "" {
+		flags |= flagPrint
+		pdfName = cString(req.PDFPath)
+		print = &printParams{version: 4, pdfName: &pdfName[0]}
+		if !req.Send {
+			print.preview = 1
+		}
+	}
+
+	var crypto *cryptoParams
+	var pin []byte
+	if req.Send {
+		flags |= flagSend
+		var handle uint32
+		rc := a.openCertificate(&handle, &cert.PKCS12[0], uint32(len(cert.PKCS12)), cert.PIN)
+		runtime.KeepAlive(cert.PKCS12)
+		if rc != statusOK {
+			return Result{Code: rc, Message: a.text(rc)}, nil
+		}
+		defer a.closeCertificate(handle)
+		pin = cString(cert.PIN)
+		crypto = &cryptoParams{version: 3, certificate: handle, pin: &pin[0]}
+	}
+
+	result := a.bufferCreate()
+	defer a.bufferFree(result)
+	var server uintptr
+	if req.Send {
+		server = a.bufferCreate()
+		defer a.bufferFree(server)
+	}
+
+	rc := a.process(req.XML, req.DataTypeVersion, flags, print, crypto, result, server)
+	runtime.KeepAlive(pdfName)
+	runtime.KeepAlive(pin)
+
+	res := Result{Code: rc, Result: a.read(result)}
+	if server != 0 {
+		res.ServerResponse = a.read(server)
+	}
+	if rc != statusOK {
+		res.Message = a.text(rc)
+	}
+	return res, nil
+}
+
+func (a *api) text(code int32) string {
+	buf := a.bufferCreate()
+	defer a.bufferFree(buf)
+	if a.errorText(code, buf) != statusOK {
+		return ""
+	}
+	return a.read(buf)
+}
+
+func (a *api) read(buf uintptr) string {
+	n := a.bufferLength(buf)
+	p := a.bufferContent(buf)
+	if n == 0 || p == nil {
+		return ""
+	}
+	return string(unsafe.Slice(p, n))
+}
+
+func cString(s string) []byte {
+	b := make([]byte, len(s)+1)
+	copy(b, s)
+	return b
+}

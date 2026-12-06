@@ -1,0 +1,120 @@
+openapi: 3.0.3
+info:
+  title: eric-rest
+  version: 1.0.0
+  description: |
+    Validates, prints and sends ELSTER data sets through ERiC. Stateless: the caller sends the data set and, for a
+    send, the software certificate with its PIN; nothing is stored. The operator's manufacturer ID (Hersteller-ID)
+    goes into every data set's TransferHeader, replacing any the caller sent.
+paths:
+  /healthz:
+    get:
+      operationId: health
+      responses:
+        "204":
+          description: ERiC is loaded.
+  /openapi.yaml:
+    get:
+      operationId: spec
+      responses:
+        "200":
+          description: This document.
+          content:
+            application/yaml:
+              schema:
+                type: string
+  /process:
+    post:
+      operationId: process
+      summary: Validate a data set, optionally print it and send it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessRequest"
+      responses:
+        "200":
+          description: ERiC ran. `ok` says whether the data set passed (and, when sent, was accepted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessResult"
+        "400":
+          description: The request is incomplete or contradicts itself.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "500":
+          description: ERiC could not be called, or the service has no manufacturer ID.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    ProcessRequest:
+      type: object
+      required: [dataTypeVersion, xml]
+      properties:
+        dataTypeVersion:
+          type: string
+          description: ERiC's datenartVersion, e.g. `UStVA_2026`.
+          example: UStVA_2026
+        xml:
+          type: string
+          description: |
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
+            the service sets its own.
+        pdf:
+          type: boolean
+          default: false
+          description: Return the printed return as PDF (a preview unless it was sent).
+        send:
+          $ref: "#/components/schemas/Send"
+    Send:
+      type: object
+      description: Present to send the data set after validation.
+      required: [certificate, pin]
+      properties:
+        certificate:
+          type: string
+          format: byte
+          description: The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
+        pin:
+          type: string
+          description: The certificate's PIN.
+        live:
+          type: boolean
+          default: false
+          description: Must be true to send a data set without a Testmerker, i.e. a real return.
+    ProcessResult:
+      type: object
+      required: [ok, code]
+      properties:
+        ok:
+          type: boolean
+        code:
+          type: integer
+          format: int32
+          description: ERiC's return code, 0 on success.
+        message:
+          type: string
+          description: ERiC's text for a non-zero code.
+        result:
+          type: string
+          description: ERiC's result XML (validation findings, transfer ticket).
+        serverResponse:
+          type: string
+          description: The tax office server's response XML, after a send.
+        pdf:
+          type: string
+          format: byte
+          description: The printed return, base64, when requested.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
