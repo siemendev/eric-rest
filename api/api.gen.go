@@ -8,16 +8,164 @@ package api
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for CheckRequestKind.
+const (
+	CheckRequestKindBic             CheckRequestKind = "bic"
+	CheckRequestKindBusinessId      CheckRequestKind = "businessId"
+	CheckRequestKindEwAz            CheckRequestKind = "ewAz"
+	CheckRequestKindIban            CheckRequestKind = "iban"
+	CheckRequestKindTaxId           CheckRequestKind = "taxId"
+	CheckRequestKindTaxNumber       CheckRequestKind = "taxNumber"
+	CheckRequestKindTaxOfficeNumber CheckRequestKind = "taxOfficeNumber"
+)
+
+// Valid indicates whether the value is a known member of the CheckRequestKind enum.
+func (e CheckRequestKind) Valid() bool {
+	switch e {
+	case CheckRequestKindBic:
+		return true
+	case CheckRequestKindBusinessId:
+		return true
+	case CheckRequestKindEwAz:
+		return true
+	case CheckRequestKindIban:
+		return true
+	case CheckRequestKindTaxId:
+		return true
+	case CheckRequestKindTaxNumber:
+		return true
+	case CheckRequestKindTaxOfficeNumber:
+		return true
+	default:
+		return false
+	}
+}
+
+// BankAccount defines model for BankAccount.
+type BankAccount struct {
+	Bank   *string `json:"bank,omitempty"`
+	Bic    *string `json:"bic,omitempty"`
+	Holder *string `json:"holder,omitempty"`
+	Iban   *string `json:"iban,omitempty"`
+}
+
+// Certificate defines model for Certificate.
+type Certificate struct {
+	Encryption *CertificateKey `json:"encryption,omitempty"`
+	Signature  *CertificateKey `json:"signature,omitempty"`
+}
+
+// CertificateKey defines model for CertificateKey.
+type CertificateKey struct {
+	// IdType ERiC's Identifikationsmerkmaltyp, e.g. `Steuernummer` or `Identifikationsnummer`.
+	IdType   *string    `json:"idType,omitempty"`
+	IssuedAt *time.Time `json:"issuedAt,omitempty"`
+
+	// Issuer Example: CN=ElsterSoftCA, OU=CA, O=Elster, C=DE
+	Issuer        *string `json:"issuer,omitempty"`
+	PublicKeyBits *int    `json:"publicKeyBits,omitempty"`
+	PublicKeyMd5  *string `json:"publicKeyMd5,omitempty"`
+	PublicKeySha1 *string `json:"publicKeySha1,omitempty"`
+
+	// RegistrantType ERiC's Registrierertyp, e.g. `Person`.
+	RegistrantType     *string `json:"registrantType,omitempty"`
+	SignatureAlgorithm *string `json:"signatureAlgorithm,omitempty"`
+
+	// Subject For an ELSTER software certificate, the CN is the ID of the ELSTER account it was issued to.
+	//
+	// Example: CN=1000872896
+	Subject *string `json:"subject,omitempty"`
+
+	// Test A test certificate.
+	Test *bool `json:"test,omitempty"`
+
+	// TokenType Example: Software
+	TokenType  *string    `json:"tokenType,omitempty"`
+	ValidUntil *time.Time `json:"validUntil,omitempty"`
+
+	// Verification ERiC's Verifikationsart, e.g. `Postweg`.
+	Verification *string `json:"verification,omitempty"`
+}
+
+// CertificateRequest defines model for CertificateRequest.
+type CertificateRequest struct {
+	// Certificate The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
+	Certificate []byte `json:"certificate"`
+	Pin         string `json:"pin"`
+}
+
+// CheckRequest defines model for CheckRequest.
+type CheckRequest struct {
+	// Kind - `taxNumber`: a 13-digit tax number in ELSTER format, including its tax office number
+	// - `taxOfficeNumber`: a four-digit tax office number (Bundesfinanzamtsnummer)
+	// - `taxId`: a tax identification number (Steuer-IdNr)
+	// - `businessId`: a business identification number (W-IdNr), with or without its suffix
+	// - `iban`, `bic`
+	// - `ewAz`: an Einheitswert-Aktenzeichen in ELSTER format
+	Kind  CheckRequestKind `json:"kind"`
+	Value string           `json:"value"`
+}
+
+// CheckRequestKind - `taxNumber`: a 13-digit tax number in ELSTER format, including its tax office number
+// - `taxOfficeNumber`: a four-digit tax office number (Bundesfinanzamtsnummer)
+// - `taxId`: a tax identification number (Steuer-IdNr)
+// - `businessId`: a business identification number (W-IdNr), with or without its suffix
+// - `iban`, `bic`
+// - `ewAz`: an Einheitswert-Aktenzeichen in ELSTER format
+type CheckRequestKind string
+
+// CheckResult defines model for CheckResult.
+type CheckResult struct {
+	// Code ERiC's return code when the value is invalid.
+	Code *int32 `json:"code,omitempty"`
+
+	// Message ERiC's text when the value is invalid.
+	Message *string `json:"message,omitempty"`
+	Valid   bool    `json:"valid"`
+}
+
+// DecryptRequest defines model for DecryptRequest.
+type DecryptRequest struct {
+	// Certificate The certificate the data was fetched with, a PKCS#12 container (.pfx), base64.
+	Certificate []byte `json:"certificate"`
+
+	// Data A `Datenpaket` or an attachment's `Dateiinhalt` from the Datenabholung answer, as it is there (base64).
+	Data string `json:"data"`
+	Pin  string `json:"pin"`
+}
+
+// Decrypted defines model for Decrypted.
+type Decrypted struct {
+	// Data The decrypted content, base64 (XML for a Datenpaket, often PDF for an attachment).
+	Data []byte `json:"data"`
+}
+
 // Error defines model for Error.
 type Error struct {
+	// Code ERiC's return code, when ERiC rejected the input.
+	Code  *int32 `json:"code,omitempty"`
 	Error string `json:"error"`
+}
+
+// Library defines model for Library.
+type Library struct {
+	// FileVersion Example: 2026.45.2.4
+	FileVersion string `json:"fileVersion"`
+
+	// Name Example: libericapi.so
+	Name string `json:"name"`
+
+	// ProductVersion Example: 45.2.4.0
+	ProductVersion string `json:"productVersion"`
 }
 
 // ProcessRequest defines model for ProcessRequest.
@@ -57,6 +205,13 @@ type ProcessResult struct {
 	ServerResponse *string `json:"serverResponse,omitempty"`
 }
 
+// SelectionList defines model for SelectionList.
+type SelectionList struct {
+	// Field Example: /AUS/Hinzur_Best_ab2022/E0603510
+	Field  string   `json:"field"`
+	Values []string `json:"values"`
+}
+
 // Send Present to send the data set after validation.
 type Send struct {
 	// Certificate The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
@@ -69,11 +224,135 @@ type Send struct {
 	Pin string `json:"pin"`
 }
 
+// TaxNumber defines model for TaxNumber.
+type TaxNumber struct {
+	// Elster Example: 9181081508155
+	Elster string `json:"elster"`
+
+	// Notice Example: 181/815/08155
+	Notice string `json:"notice"`
+}
+
+// TaxNumberRequest Either `elster`, or `notice` with `state` or `taxOffice`.
+type TaxNumberRequest struct {
+	// Elster The 13-digit ELSTER format.
+	//
+	// Example: 9181081508155
+	Elster *string `json:"elster,omitempty"`
+
+	// Notice The tax number as printed on notices.
+	//
+	// Example: 181/815/08155
+	Notice *string `json:"notice,omitempty"`
+
+	// State The state's two-digit number from `/tax-offices/states`, for `notice`.
+	//
+	// Example: 91
+	State *string `json:"state,omitempty"`
+
+	// TaxOffice The four-digit tax office number, for `notice`. Required for Bavaria and Berlin's BBB/UUUUP format.
+	//
+	// Example: 9181
+	TaxOffice *string `json:"taxOffice,omitempty"`
+}
+
+// TaxOffice defines model for TaxOffice.
+type TaxOffice struct {
+	Addresses    []TaxOfficeAddress `json:"addresses"`
+	BankAccounts []BankAccount      `json:"bankAccounts"`
+	Contacts     []TaxOfficeContact `json:"contacts"`
+	MainOffice   *TaxOfficeEntry    `json:"mainOffice,omitempty"`
+	Name         string             `json:"name"`
+	Number       string             `json:"number"`
+	OpeningHours []string           `json:"openingHours"`
+	Remarks      []string           `json:"remarks"`
+}
+
+// TaxOfficeAddress defines model for TaxOfficeAddress.
+type TaxOfficeAddress struct {
+	City     *string `json:"city,omitempty"`
+	PostBox  *string `json:"postBox,omitempty"`
+	Postcode *string `json:"postcode,omitempty"`
+	Street   *string `json:"street,omitempty"`
+
+	// Type ERiC's address type, e.g. `Hausanschrift`, `Postfachadresse`, `Großkundenadresse`.
+	Type string `json:"type"`
+}
+
+// TaxOfficeContact defines model for TaxOfficeContact.
+type TaxOfficeContact struct {
+	// Label Example: Tel
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// TaxOfficeEntry defines model for TaxOfficeEntry.
+type TaxOfficeEntry struct {
+	// Name Example: Finanzamt Freiburg-Stadt
+	Name string `json:"name"`
+
+	// Number Example: 2806
+	Number string `json:"number"`
+}
+
+// Version defines model for Version.
+type Version struct {
+	Libraries []Library `json:"libraries"`
+
+	// Service eric-rest's version.
+	Service string `json:"service"`
+}
+
+// BadRequest defines model for BadRequest.
+type BadRequest = Error
+
+// Failed defines model for Failed.
+type Failed = Error
+
+// Rejected defines model for Rejected.
+type Rejected = Error
+
+// SelectionListsParams defines parameters for SelectionLists.
+type SelectionListsParams struct {
+	// Field Only this field's list.
+	Field *string `form:"field,omitempty" json:"field,omitempty"`
+}
+
+// TaxOfficesParams defines parameters for TaxOffices.
+type TaxOfficesParams struct {
+	// State The state's two-digit number from `/tax-offices/states`.
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// Test List the tax offices for test data sets instead.
+	Test *bool `form:"test,omitempty" json:"test,omitempty"`
+}
+
+// CertificateJSONRequestBody defines body for Certificate for application/json ContentType.
+type CertificateJSONRequestBody = CertificateRequest
+
+// CheckJSONRequestBody defines body for Check for application/json ContentType.
+type CheckJSONRequestBody = CheckRequest
+
+// DecryptJSONRequestBody defines body for Decrypt for application/json ContentType.
+type DecryptJSONRequestBody = DecryptRequest
+
 // ProcessJSONRequestBody defines body for Process for application/json ContentType.
 type ProcessJSONRequestBody = ProcessRequest
 
+// TaxNumberJSONRequestBody defines body for TaxNumber for application/json ContentType.
+type TaxNumberJSONRequestBody = TaxNumberRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// Certificate Open a software certificate and read its properties.
+	// (POST /certificate)
+	Certificate(w http.ResponseWriter, r *http.Request)
+	// Check Check an identifier formally, as ERiC does before sending.
+	// (POST /check)
+	Check(w http.ResponseWriter, r *http.Request)
+	// Decrypt Decrypt data fetched with ElsterDatenabholung.
+	// (POST /decrypt)
+	Decrypt(w http.ResponseWriter, r *http.Request)
 
 	// (GET /healthz)
 	Health(w http.ResponseWriter, r *http.Request)
@@ -83,6 +362,24 @@ type ServerInterface interface {
 	// Process Validate a data set, optionally print it and send it.
 	// (POST /process)
 	Process(w http.ResponseWriter, r *http.Request)
+	// SelectionLists The selection lists of a data type version's open enumeration fields.
+	// (GET /selection-lists/{dataTypeVersion})
+	SelectionLists(w http.ResponseWriter, r *http.Request, dataTypeVersion string, params SelectionListsParams)
+	// TaxNumber Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
+	// (POST /tax-numbers)
+	TaxNumber(w http.ResponseWriter, r *http.Request)
+	// TaxOffices The tax offices of one state, or the test tax offices.
+	// (GET /tax-offices)
+	TaxOffices(w http.ResponseWriter, r *http.Request, params TaxOfficesParams)
+	// TaxOfficeStates The states' tax office numbers, the first two digits of a tax office number.
+	// (GET /tax-offices/states)
+	TaxOfficeStates(w http.ResponseWriter, r *http.Request)
+	// TaxOffice A tax office's addresses, contacts and bank accounts.
+	// (GET /tax-offices/{number})
+	TaxOffice(w http.ResponseWriter, r *http.Request, number string)
+	// Version The service's version and the versions of the loaded ERiC libraries and plugins.
+	// (GET /version)
+	Version(w http.ResponseWriter, r *http.Request)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -93,6 +390,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// Certificate operation middleware
+func (siw *ServerInterfaceWrapper) Certificate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Certificate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Check operation middleware
+func (siw *ServerInterfaceWrapper) Check(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Check(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Decrypt operation middleware
+func (siw *ServerInterfaceWrapper) Decrypt(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Decrypt(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // Health operation middleware
 func (siw *ServerInterfaceWrapper) Health(w http.ResponseWriter, r *http.Request) {
@@ -127,6 +466,162 @@ func (siw *ServerInterfaceWrapper) Process(w http.ResponseWriter, r *http.Reques
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Process(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SelectionLists operation middleware
+func (siw *ServerInterfaceWrapper) SelectionLists(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "dataTypeVersion" -------------
+	var dataTypeVersion string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "dataTypeVersion", r.PathValue("dataTypeVersion"), &dataTypeVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dataTypeVersion", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SelectionListsParams
+
+	// ------------- Optional query parameter "field" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "field", r.URL.Query(), &params.Field, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SelectionLists(w, r, dataTypeVersion, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TaxNumber operation middleware
+func (siw *ServerInterfaceWrapper) TaxNumber(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TaxNumber(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TaxOffices operation middleware
+func (siw *ServerInterfaceWrapper) TaxOffices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params TaxOfficesParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "test" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "test", r.URL.Query(), &params.Test, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "test"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "test", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TaxOffices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TaxOfficeStates operation middleware
+func (siw *ServerInterfaceWrapper) TaxOfficeStates(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TaxOfficeStates(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TaxOffice operation middleware
+func (siw *ServerInterfaceWrapper) TaxOffice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "number" -------------
+	var number string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TaxOffice(w, r, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// Version operation middleware
+func (siw *ServerInterfaceWrapper) Version(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Version(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -259,8 +754,201 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.Health)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.yaml", wrapper.Spec)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/process", wrapper.Process)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/version", wrapper.Version)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/check", wrapper.Check)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tax-numbers", wrapper.TaxNumber)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tax-offices/states", wrapper.TaxOfficeStates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tax-offices", wrapper.TaxOffices)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tax-offices/{number}", wrapper.TaxOffice)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/selection-lists/{dataTypeVersion}", wrapper.SelectionLists)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificate", wrapper.Certificate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decrypt", wrapper.Decrypt)
 
 	return m
+}
+
+type BadRequestJSONResponse Error
+
+type FailedJSONResponse Error
+
+type RejectedJSONResponse Error
+
+type CertificateRequestObject struct {
+	Body *CertificateJSONRequestBody
+}
+
+type CertificateResponseObject interface {
+	VisitCertificateResponse(w http.ResponseWriter) error
+}
+
+type Certificate200JSONResponse Certificate
+
+func (response Certificate200JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Certificate400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Certificate400JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Certificate422JSONResponse struct{ RejectedJSONResponse }
+
+func (response Certificate422JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Certificate500JSONResponse struct{ FailedJSONResponse }
+
+func (response Certificate500JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckRequestObject struct {
+	Body *CheckJSONRequestBody
+}
+
+type CheckResponseObject interface {
+	VisitCheckResponse(w http.ResponseWriter) error
+}
+
+type Check200JSONResponse CheckResult
+
+func (response Check200JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Check400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Check400JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Check500JSONResponse struct{ FailedJSONResponse }
+
+func (response Check500JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecryptRequestObject struct {
+	Body *DecryptJSONRequestBody
+}
+
+type DecryptResponseObject interface {
+	VisitDecryptResponse(w http.ResponseWriter) error
+}
+
+type Decrypt200JSONResponse Decrypted
+
+func (response Decrypt200JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Decrypt400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response Decrypt400JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Decrypt422JSONResponse struct{ RejectedJSONResponse }
+
+func (response Decrypt422JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Decrypt500JSONResponse struct{ FailedJSONResponse }
+
+func (response Decrypt500JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type HealthRequestObject struct {
@@ -355,8 +1043,344 @@ func (response Process500JSONResponse) VisitProcessResponse(w http.ResponseWrite
 	return err
 }
 
+type SelectionListsRequestObject struct {
+	DataTypeVersion string `json:"dataTypeVersion"`
+	Params          SelectionListsParams
+}
+
+type SelectionListsResponseObject interface {
+	VisitSelectionListsResponse(w http.ResponseWriter) error
+}
+
+type SelectionLists200JSONResponse []SelectionList
+
+func (response SelectionLists200JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SelectionLists404JSONResponse Error
+
+func (response SelectionLists404JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SelectionLists422JSONResponse struct{ RejectedJSONResponse }
+
+func (response SelectionLists422JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SelectionLists500JSONResponse struct{ FailedJSONResponse }
+
+func (response SelectionLists500JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxNumberRequestObject struct {
+	Body *TaxNumberJSONRequestBody
+}
+
+type TaxNumberResponseObject interface {
+	VisitTaxNumberResponse(w http.ResponseWriter) error
+}
+
+type TaxNumber200JSONResponse TaxNumber
+
+func (response TaxNumber200JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxNumber400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response TaxNumber400JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxNumber422JSONResponse struct{ RejectedJSONResponse }
+
+func (response TaxNumber422JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxNumber500JSONResponse struct{ FailedJSONResponse }
+
+func (response TaxNumber500JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOfficesRequestObject struct {
+	Params TaxOfficesParams
+}
+
+type TaxOfficesResponseObject interface {
+	VisitTaxOfficesResponse(w http.ResponseWriter) error
+}
+
+type TaxOffices200JSONResponse []TaxOfficeEntry
+
+func (response TaxOffices200JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOffices400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response TaxOffices400JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOffices422JSONResponse struct{ RejectedJSONResponse }
+
+func (response TaxOffices422JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOffices500JSONResponse struct{ FailedJSONResponse }
+
+func (response TaxOffices500JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOfficeStatesRequestObject struct {
+}
+
+type TaxOfficeStatesResponseObject interface {
+	VisitTaxOfficeStatesResponse(w http.ResponseWriter) error
+}
+
+type TaxOfficeStates200JSONResponse []TaxOfficeEntry
+
+func (response TaxOfficeStates200JSONResponse) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOfficeStates500JSONResponse struct{ FailedJSONResponse }
+
+func (response TaxOfficeStates500JSONResponse) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOfficeRequestObject struct {
+	Number string `json:"number"`
+}
+
+type TaxOfficeResponseObject interface {
+	VisitTaxOfficeResponse(w http.ResponseWriter) error
+}
+
+type TaxOffice200JSONResponse TaxOffice
+
+func (response TaxOffice200JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOffice404JSONResponse Error
+
+func (response TaxOffice404JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOffice422JSONResponse struct{ RejectedJSONResponse }
+
+func (response TaxOffice422JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxOffice500JSONResponse struct{ FailedJSONResponse }
+
+func (response TaxOffice500JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VersionRequestObject struct {
+}
+
+type VersionResponseObject interface {
+	VisitVersionResponse(w http.ResponseWriter) error
+}
+
+type Version200JSONResponse Version
+
+func (response Version200JSONResponse) VisitVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Version500JSONResponse struct{ FailedJSONResponse }
+
+func (response Version500JSONResponse) VisitVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// Certificate Open a software certificate and read its properties.
+	// (POST /certificate)
+	Certificate(ctx context.Context, request CertificateRequestObject) (CertificateResponseObject, error)
+	// Check Check an identifier formally, as ERiC does before sending.
+	// (POST /check)
+	Check(ctx context.Context, request CheckRequestObject) (CheckResponseObject, error)
+	// Decrypt Decrypt data fetched with ElsterDatenabholung.
+	// (POST /decrypt)
+	Decrypt(ctx context.Context, request DecryptRequestObject) (DecryptResponseObject, error)
 
 	// (GET /healthz)
 	Health(ctx context.Context, request HealthRequestObject) (HealthResponseObject, error)
@@ -366,6 +1390,24 @@ type StrictServerInterface interface {
 	// Process Validate a data set, optionally print it and send it.
 	// (POST /process)
 	Process(ctx context.Context, request ProcessRequestObject) (ProcessResponseObject, error)
+	// SelectionLists The selection lists of a data type version's open enumeration fields.
+	// (GET /selection-lists/{dataTypeVersion})
+	SelectionLists(ctx context.Context, request SelectionListsRequestObject) (SelectionListsResponseObject, error)
+	// TaxNumber Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
+	// (POST /tax-numbers)
+	TaxNumber(ctx context.Context, request TaxNumberRequestObject) (TaxNumberResponseObject, error)
+	// TaxOffices The tax offices of one state, or the test tax offices.
+	// (GET /tax-offices)
+	TaxOffices(ctx context.Context, request TaxOfficesRequestObject) (TaxOfficesResponseObject, error)
+	// TaxOfficeStates The states' tax office numbers, the first two digits of a tax office number.
+	// (GET /tax-offices/states)
+	TaxOfficeStates(ctx context.Context, request TaxOfficeStatesRequestObject) (TaxOfficeStatesResponseObject, error)
+	// TaxOffice A tax office's addresses, contacts and bank accounts.
+	// (GET /tax-offices/{number})
+	TaxOffice(ctx context.Context, request TaxOfficeRequestObject) (TaxOfficeResponseObject, error)
+	// Version The service's version and the versions of the loaded ERiC libraries and plugins.
+	// (GET /version)
+	Version(ctx context.Context, request VersionRequestObject) (VersionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -408,6 +1450,99 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// Certificate operation middleware
+func (sh *strictHandler) Certificate(w http.ResponseWriter, r *http.Request) {
+	var request CertificateRequestObject
+
+	var body CertificateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Certificate(ctx, request.(CertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Certificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CertificateResponseObject); ok {
+		if err := validResponse.VisitCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Check operation middleware
+func (sh *strictHandler) Check(w http.ResponseWriter, r *http.Request) {
+	var request CheckRequestObject
+
+	var body CheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Check(ctx, request.(CheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Check")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckResponseObject); ok {
+		if err := validResponse.VisitCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Decrypt operation middleware
+func (sh *strictHandler) Decrypt(w http.ResponseWriter, r *http.Request) {
+	var request DecryptRequestObject
+
+	var body DecryptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Decrypt(ctx, request.(DecryptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Decrypt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecryptResponseObject); ok {
+		if err := validResponse.VisitDecryptResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // Health operation middleware
@@ -482,6 +1617,164 @@ func (sh *strictHandler) Process(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ProcessResponseObject); ok {
 		if err := validResponse.VisitProcessResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SelectionLists operation middleware
+func (sh *strictHandler) SelectionLists(w http.ResponseWriter, r *http.Request, dataTypeVersion string, params SelectionListsParams) {
+	var request SelectionListsRequestObject
+
+	request.DataTypeVersion = dataTypeVersion
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SelectionLists(ctx, request.(SelectionListsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SelectionLists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SelectionListsResponseObject); ok {
+		if err := validResponse.VisitSelectionListsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TaxNumber operation middleware
+func (sh *strictHandler) TaxNumber(w http.ResponseWriter, r *http.Request) {
+	var request TaxNumberRequestObject
+
+	var body TaxNumberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TaxNumber(ctx, request.(TaxNumberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TaxNumber")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TaxNumberResponseObject); ok {
+		if err := validResponse.VisitTaxNumberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TaxOffices operation middleware
+func (sh *strictHandler) TaxOffices(w http.ResponseWriter, r *http.Request, params TaxOfficesParams) {
+	var request TaxOfficesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TaxOffices(ctx, request.(TaxOfficesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TaxOffices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TaxOfficesResponseObject); ok {
+		if err := validResponse.VisitTaxOfficesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TaxOfficeStates operation middleware
+func (sh *strictHandler) TaxOfficeStates(w http.ResponseWriter, r *http.Request) {
+	var request TaxOfficeStatesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TaxOfficeStates(ctx, request.(TaxOfficeStatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TaxOfficeStates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TaxOfficeStatesResponseObject); ok {
+		if err := validResponse.VisitTaxOfficeStatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TaxOffice operation middleware
+func (sh *strictHandler) TaxOffice(w http.ResponseWriter, r *http.Request, number string) {
+	var request TaxOfficeRequestObject
+
+	request.Number = number
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TaxOffice(ctx, request.(TaxOfficeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TaxOffice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TaxOfficeResponseObject); ok {
+		if err := validResponse.VisitTaxOfficeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Version operation middleware
+func (sh *strictHandler) Version(w http.ResponseWriter, r *http.Request) {
+	var request VersionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Version(ctx, request.(VersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Version")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VersionResponseObject); ok {
+		if err := validResponse.VisitVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

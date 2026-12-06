@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -15,6 +16,44 @@ import (
 type fakeERiC struct {
 	got  *eric.Request
 	cert *eric.Certificate
+	// out answers the helper calls by method name; err, when set, is what they fail with.
+	out   map[string]string
+	err   error
+	calls []string
+}
+
+func (f *fakeERiC) answer(call string) (string, error) {
+	f.calls = append(f.calls, call)
+	if f.err != nil {
+		return "", f.err
+	}
+	name, _, _ := strings.Cut(call, " ")
+	return f.out[name], nil
+}
+
+func (f *fakeERiC) Version() (string, error) { return f.answer("Version") }
+func (f *fakeERiC) Check(kind eric.Check, value string) error {
+	_, err := f.answer(fmt.Sprintf("Check %d %s", kind, value))
+	return err
+}
+func (f *fakeERiC) FormatTaxNumber(elster string) (string, error) {
+	return f.answer("FormatTaxNumber " + elster)
+}
+func (f *fakeERiC) ElsterTaxNumber(notice, state, taxOffice string) (string, error) {
+	return f.answer("ElsterTaxNumber " + notice + "|" + state + "|" + taxOffice)
+}
+func (f *fakeERiC) TaxOfficeStates() (string, error)        { return f.answer("TaxOfficeStates") }
+func (f *fakeERiC) TaxOffices(state string) (string, error) { return f.answer("TaxOffices " + state) }
+func (f *fakeERiC) TestTaxOffices() (string, error)         { return f.answer("TestTaxOffices") }
+func (f *fakeERiC) TaxOffice(number string) (string, error) { return f.answer("TaxOffice " + number) }
+func (f *fakeERiC) SelectionLists(dataTypeVersion, field string) (string, error) {
+	return f.answer("SelectionLists " + dataTypeVersion + "|" + field)
+}
+func (f *fakeERiC) CertificateDetails(cert eric.Certificate) (string, error) {
+	return f.answer("CertificateDetails " + string(cert.PKCS12) + "|" + cert.PIN)
+}
+func (f *fakeERiC) Decode(cert eric.Certificate, base64 string) (string, error) {
+	return f.answer("Decode " + string(cert.PKCS12) + "|" + cert.PIN + "|" + base64)
 }
 
 func (f *fakeERiC) Process(req eric.Request, cert *eric.Certificate) (eric.Result, error) {

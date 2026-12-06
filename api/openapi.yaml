@@ -6,6 +6,12 @@ info:
     Validates, prints and sends ELSTER data sets through ERiC. Stateless: the caller sends the data set and, for a
     send, the software certificate with its PIN; nothing is stored. The operator's manufacturer ID (Hersteller-ID)
     goes into every data set's TransferHeader, replacing any the caller sent.
+
+    Around that, ERiC's helpers: formal checks of tax numbers, tax IDs and bank details, tax number conversion, the
+    tax office directory, a data type's selection lists, a certificate's properties and decrypting data fetched
+    with ElsterDatenabholung.
+
+    A `422` carries ERiC's return code in `code` and its text in `error`.
 paths:
   /healthz:
     get:
@@ -52,7 +58,240 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+  /version:
+    get:
+      operationId: version
+      summary: The service's version and the versions of the loaded ERiC libraries and plugins.
+      responses:
+        "200":
+          description: Versions.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Version"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /check:
+    post:
+      operationId: check
+      summary: Check an identifier formally, as ERiC does before sending.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckRequest"
+      responses:
+        "200":
+          description: ERiC checked the value.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-numbers:
+    post:
+      operationId: taxNumber
+      summary: Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxNumberRequest"
+      responses:
+        "200":
+          description: The tax number is valid; both formats.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxNumber"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-offices/states:
+    get:
+      operationId: taxOfficeStates
+      summary: The states' tax office numbers, the first two digits of a tax office number.
+      responses:
+        "200":
+          description: All states; some have more than one number.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxOfficeEntry"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-offices:
+    get:
+      operationId: taxOffices
+      summary: The tax offices of one state, or the test tax offices.
+      parameters:
+        - name: state
+          in: query
+          description: The state's two-digit number from `/tax-offices/states`.
+          schema:
+            type: string
+            example: "28"
+        - name: test
+          in: query
+          description: List the tax offices for test data sets instead.
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: The tax offices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxOfficeEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-offices/{number}:
+    get:
+      operationId: taxOffice
+      summary: A tax office's addresses, contacts and bank accounts.
+      parameters:
+        - name: number
+          in: path
+          required: true
+          description: The four-digit tax office number (Bundesfinanzamtsnummer).
+          schema:
+            type: string
+            example: "9181"
+      responses:
+        "200":
+          description: The tax office.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxOffice"
+        "404":
+          description: ERiC has no data for this number; test tax offices never have any.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /selection-lists/{dataTypeVersion}:
+    get:
+      operationId: selectionLists
+      summary: The selection lists of a data type version's open enumeration fields.
+      parameters:
+        - name: dataTypeVersion
+          in: path
+          required: true
+          schema:
+            type: string
+            example: ESt_2025
+        - name: field
+          in: query
+          description: Only this field's list.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SelectionList"
+        "404":
+          description: The data type version (or field) has no selection lists, or its plugin is not installed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /certificate:
+    post:
+      operationId: certificate
+      summary: Open a software certificate and read its properties.
+      description: Also tells whether the PIN is right before a send needs it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateRequest"
+      responses:
+        "200":
+          description: The certificate's signature and encryption keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /decrypt:
+    post:
+      operationId: decrypt
+      summary: Decrypt data fetched with ElsterDatenabholung.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecryptRequest"
+      responses:
+        "200":
+          description: The decrypted data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Decrypted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
 components:
+  responses:
+    BadRequest:
+      description: The request is incomplete or contradicts itself.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Rejected:
+      description: ERiC rejected the input.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Failed:
+      description: ERiC could not be called.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
   schemas:
     ProcessRequest:
       type: object
@@ -117,4 +356,256 @@ components:
       required: [error]
       properties:
         error:
+          type: string
+        code:
+          type: integer
+          format: int32
+          description: ERiC's return code, when ERiC rejected the input.
+    Version:
+      type: object
+      required: [service, libraries]
+      properties:
+        service:
+          type: string
+          description: eric-rest's version.
+        libraries:
+          type: array
+          items:
+            $ref: "#/components/schemas/Library"
+    CheckRequest:
+      type: object
+      required: [kind, value]
+      properties:
+        kind:
+          type: string
+          enum: [taxNumber, taxOfficeNumber, taxId, businessId, iban, bic, ewAz]
+          description: |
+            - `taxNumber`: a 13-digit tax number in ELSTER format, including its tax office number
+            - `taxOfficeNumber`: a four-digit tax office number (Bundesfinanzamtsnummer)
+            - `taxId`: a tax identification number (Steuer-IdNr)
+            - `businessId`: a business identification number (W-IdNr), with or without its suffix
+            - `iban`, `bic`
+            - `ewAz`: an Einheitswert-Aktenzeichen in ELSTER format
+        value:
+          type: string
+    CheckResult:
+      type: object
+      required: [valid]
+      properties:
+        valid:
+          type: boolean
+        code:
+          type: integer
+          format: int32
+          description: ERiC's return code when the value is invalid.
+        message:
+          type: string
+          description: ERiC's text when the value is invalid.
+    TaxNumberRequest:
+      type: object
+      description: Either `elster`, or `notice` with `state` or `taxOffice`.
+      properties:
+        elster:
+          type: string
+          description: The 13-digit ELSTER format.
+          example: "9181081508155"
+        notice:
+          type: string
+          description: The tax number as printed on notices.
+          example: 181/815/08155
+        state:
+          type: string
+          description: The state's two-digit number from `/tax-offices/states`, for `notice`.
+          example: "91"
+        taxOffice:
+          type: string
+          description: The four-digit tax office number, for `notice`. Required for Bavaria and Berlin's BBB/UUUUP format.
+          example: "9181"
+    TaxNumber:
+      type: object
+      required: [elster, notice]
+      properties:
+        elster:
+          type: string
+          example: "9181081508155"
+        notice:
+          type: string
+          example: 181/815/08155
+    TaxOfficeEntry:
+      type: object
+      required: [number, name]
+      properties:
+        number:
+          type: string
+          example: "2806"
+        name:
+          type: string
+          example: Finanzamt Freiburg-Stadt
+    TaxOffice:
+      type: object
+      required: [number, name, addresses, contacts, bankAccounts, openingHours, remarks]
+      properties:
+        number:
+          type: string
+        name:
+          type: string
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxOfficeAddress"
+        contacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxOfficeContact"
+        bankAccounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/BankAccount"
+        openingHours:
+          type: array
+          items:
+            type: string
+        remarks:
+          type: array
+          items:
+            type: string
+        mainOffice:
+          description: For a branch, the tax office it belongs to.
+          $ref: "#/components/schemas/TaxOfficeEntry"
+    SelectionList:
+      type: object
+      required: [field, values]
+      properties:
+        field:
+          type: string
+          example: /AUS/Hinzur_Best_ab2022/E0603510
+        values:
+          type: array
+          items:
+            type: string
+    CertificateRequest:
+      type: object
+      required: [certificate, pin]
+      properties:
+        certificate:
+          type: string
+          format: byte
+          description: The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
+        pin:
+          type: string
+    Certificate:
+      type: object
+      properties:
+        signature:
+          $ref: "#/components/schemas/CertificateKey"
+        encryption:
+          $ref: "#/components/schemas/CertificateKey"
+    CertificateKey:
+      type: object
+      properties:
+        issuedAt:
+          type: string
+          format: date-time
+        validUntil:
+          type: string
+          format: date-time
+        signatureAlgorithm:
+          type: string
+        publicKeySha1:
+          type: string
+        publicKeyMd5:
+          type: string
+        publicKeyBits:
+          type: integer
+        issuer:
+          type: string
+          example: CN=ElsterSoftCA, OU=CA, O=Elster, C=DE
+        subject:
+          type: string
+          description: For an ELSTER software certificate, the CN is the ID of the ELSTER account it was issued to.
+          example: CN=1000872896
+        idType:
+          type: string
+          description: ERiC's Identifikationsmerkmaltyp, e.g. `Steuernummer` or `Identifikationsnummer`.
+        registrantType:
+          type: string
+          description: ERiC's Registrierertyp, e.g. `Person`.
+        verification:
+          type: string
+          description: ERiC's Verifikationsart, e.g. `Postweg`.
+        tokenType:
+          type: string
+          example: Software
+        test:
+          type: boolean
+          description: A test certificate.
+    DecryptRequest:
+      type: object
+      required: [certificate, pin, data]
+      properties:
+        certificate:
+          type: string
+          format: byte
+          description: The certificate the data was fetched with, a PKCS#12 container (.pfx), base64.
+        pin:
+          type: string
+        data:
+          type: string
+          description: |
+            A `Datenpaket` or an attachment's `Dateiinhalt` from the Datenabholung answer, as it is there (base64).
+    Decrypted:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: string
+          format: byte
+          description: The decrypted content, base64 (XML for a Datenpaket, often PDF for an attachment).
+    Library:
+      type: object
+      required: [name, productVersion, fileVersion]
+      properties:
+        name:
+          type: string
+          example: libericapi.so
+        productVersion:
+          type: string
+          example: 45.2.4.0
+        fileVersion:
+          type: string
+          example: 2026.45.2.4
+    TaxOfficeAddress:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          description: ERiC's address type, e.g. `Hausanschrift`, `Postfachadresse`, `Großkundenadresse`.
+        postcode:
+          type: string
+        city:
+          type: string
+        street:
+          type: string
+        postBox:
+          type: string
+    TaxOfficeContact:
+      type: object
+      required: [label, value]
+      properties:
+        label:
+          type: string
+          example: Tel
+        value:
+          type: string
+    BankAccount:
+      type: object
+      properties:
+        iban:
+          type: string
+        bic:
+          type: string
+        bank:
+          type: string
+        holder:
           type: string

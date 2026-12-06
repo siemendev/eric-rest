@@ -70,6 +70,27 @@ The answer carries ERiC's return code (`ok`, `code`, `message`), its result XML 
 ticket) and, after a send, the tax office server's response. The data set formats are documented in the ELSTER
 developer area.
 
+Around that, ERiC's helpers, answered as JSON:
+
+| Endpoint                                 | What it does                                                               |
+|------------------------------------------|----------------------------------------------------------------------------|
+| `GET /version`                           | eric-rest's version and those of the loaded ERiC libraries and plugins     |
+| `POST /check`                            | checks a tax number, tax office number, tax ID, W-IdNr, IBAN, BIC or EW-Az |
+| `POST /tax-numbers`                      | converts a tax number between ELSTER's 13 digits and the notice format     |
+| `GET /tax-offices/states`                | the states' tax office numbers                                             |
+| `GET /tax-offices?state=28` or `?test=true` | a state's tax offices, or the test tax offices                             |
+| `GET /tax-offices/{number}`              | a tax office's addresses, contacts, bank accounts and opening hours        |
+| `GET /selection-lists/{dataTypeVersion}` | the selection lists of a data type's open enumeration fields               |
+| `POST /certificate`                      | a certificate's properties; also tells whether the PIN is right            |
+| `POST /decrypt`                          | decrypts data fetched with ElsterDatenabholung                             |
+
+```bash
+curl -s localhost:8080/tax-numbers -H 'Content-Type: application/json' -d '{"notice":"181/815/08155","state":"91"}'
+# {"elster":"9181081508155","notice":"181/815/08155"}
+```
+
+When ERiC turns the input down, the answer is a `422` with ERiC's return code and text.
+
 ## What is in the image
 
 Only the libraries a VAT return needs: `libericapi`, its dependencies and the plugins `UStVA_*`, `USt_*` and

@@ -47,6 +47,24 @@ type api struct {
 	bufferFree       func(buffer uintptr) int32
 	bufferContent    func(buffer uintptr) *byte
 	bufferLength     func(buffer uintptr) uint32
+
+	version            func(buffer uintptr) int32
+	checkTaxNumber     func(taxNumber string) int32
+	checkTaxOffice     func(number string) int32
+	checkTaxID         func(id string) int32
+	checkBusinessID    func(id string) int32
+	checkIBAN          func(iban string) int32
+	checkBIC           func(bic string) int32
+	checkEWAz          func(ewAz string) int32
+	formatTaxNumber    func(elster string, buffer uintptr) int32
+	makeTaxNumber      func(notice, state, taxOffice string, buffer uintptr) int32
+	states             func(buffer uintptr) int32
+	taxOffices         func(state string, buffer uintptr) int32
+	testTaxOffices     func(buffer uintptr) int32
+	taxOffice          func(number string, buffer uintptr) int32
+	selectionLists     func(dataTypeVersion string, field *byte, buffer uintptr) int32
+	certificateDetails func(handle uint32, pin string, buffer uintptr) int32
+	decode             func(handle uint32, pin, data string, buffer uintptr) int32
 }
 
 // Request is one EricBearbeiteVorgang call.
@@ -106,6 +124,24 @@ func (l *Library) run(libDir, logDir string, ready chan<- error) {
 		"EricRueckgabepufferFreigeben":  &a.bufferFree,
 		"EricRueckgabepufferInhalt":     &a.bufferContent,
 		"EricRueckgabepufferLaenge":     &a.bufferLength,
+
+		"EricVersion":                      &a.version,
+		"EricPruefeSteuernummer":           &a.checkTaxNumber,
+		"EricPruefeBuFaNummer":             &a.checkTaxOffice,
+		"EricPruefeIdentifikationsMerkmal": &a.checkTaxID,
+		"EricPruefeWIdNr":                  &a.checkBusinessID,
+		"EricPruefeIBAN":                   &a.checkIBAN,
+		"EricPruefeBIC":                    &a.checkBIC,
+		"EricPruefeEWAz":                   &a.checkEWAz,
+		"EricFormatStNr":                   &a.formatTaxNumber,
+		"EricMakeElsterStnr":               &a.makeTaxNumber,
+		"EricHoleFinanzamtLandNummern":     &a.states,
+		"EricHoleFinanzaemter":             &a.taxOffices,
+		"EricHoleTestfinanzaemter":         &a.testTaxOffices,
+		"EricHoleFinanzamtsdaten":          &a.taxOffice,
+		"EricGetAuswahlListen":             &a.selectionLists,
+		"EricHoleZertifikatEigenschaften":  &a.certificateDetails,
+		"EricDekodiereDaten":               &a.decode,
 	} {
 		purego.RegisterLibFunc(fn, handle, name)
 	}

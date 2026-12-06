@@ -86,6 +86,7 @@ func main() {
 		Handler: (&server.Server{
 			ERiC:           lib,
 			ManufacturerID: *id,
+			ServiceVersion: version,
 			TmpDir:         os.TempDir(),
 			Log:            log,
 		}).Handler(),

@@ -17,12 +17,26 @@ import (
 
 const maxBody = 4 << 20
 
-type Processor interface {
+// ERiC is what the server needs from eric.Library.
+type ERiC interface {
 	Process(req eric.Request, cert *eric.Certificate) (eric.Result, error)
+	Version() (string, error)
+	Check(kind eric.Check, value string) error
+	FormatTaxNumber(elster string) (string, error)
+	ElsterTaxNumber(notice, state, taxOffice string) (string, error)
+	TaxOfficeStates() (string, error)
+	TaxOffices(state string) (string, error)
+	TestTaxOffices() (string, error)
+	TaxOffice(number string) (string, error)
+	SelectionLists(dataTypeVersion, field string) (string, error)
+	CertificateDetails(cert eric.Certificate) (string, error)
+	Decode(cert eric.Certificate, base64 string) (string, error)
 }
 
 type Server struct {
-	ERiC Processor
+	ERiC ERiC
+	// ServiceVersion is eric-rest's own version, reported by /version.
+	ServiceVersion string
 	// ManufacturerID is the operator's Hersteller-ID; every data set is sent with it.
 	ManufacturerID string
 	TmpDir         string
