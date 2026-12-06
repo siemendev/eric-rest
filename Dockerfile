@@ -39,7 +39,7 @@ RUN go mod download
 COPY api ./api
 COPY cmd ./cmd
 COPY internal ./internal
-RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/eric-rest ./cmd/eric-rest
+RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -I /lib64/ld-linux-x86-64.so.2 -X main.version=${VERSION}" -o /out/eric-rest ./cmd/eric-rest
 
 FROM scratch AS bundle
 COPY --from=eric /out/ /
