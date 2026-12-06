@@ -368,6 +368,10 @@ components:
         service:
           type: string
           description: eric-rest's version.
+        package:
+          type: string
+          description: The forms package the build carries (`private`, `small-business`, `company`, `full` or `custom`).
+          example: small-business
         libraries:
           type: array
           items:

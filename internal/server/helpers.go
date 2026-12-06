@@ -54,7 +54,7 @@ func (s *Server) Version(context.Context, api.VersionRequestObject) (api.Version
 	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
 		return api.Version500JSONResponse{FailedJSONResponse: failed(err)}, nil
 	}
-	res := api.Version200JSONResponse{Service: s.ServiceVersion, Libraries: []api.Library{}}
+	res := api.Version200JSONResponse{Service: s.ServiceVersion, Package: nonEmpty(s.Package), Libraries: []api.Library{}}
 	for _, l := range doc.Libraries {
 		res.Libraries = append(res.Libraries, api.Library{Name: l.Name, ProductVersion: dotted(l.Product), FileVersion: dotted(l.File)})
 	}

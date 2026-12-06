@@ -37,6 +37,8 @@ type Server struct {
 	ERiC ERiC
 	// ServiceVersion is eric-rest's own version, reported by /version.
 	ServiceVersion string
+	// Package is the forms package of the build, reported by /version.
+	Package string
 	// ManufacturerID is the operator's Hersteller-ID; every data set is sent with it.
 	ManufacturerID string
 	TmpDir         string

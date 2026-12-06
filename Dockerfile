@@ -4,19 +4,26 @@
 #
 #   docker buildx build --platform linux/amd64,linux/arm64 -t eric-rest .
 #   docker buildx build --target bundle --output type=local,dest=dist .   # binary, lib/ and ERiC's licence
+#   docker buildx build --build-arg ERIC_PACKAGE=company -t eric-rest .
 
 ARG ERIC_VERSION=45.2.6.0
 ARG ERIC_RELEASE=45
 ARG ERIC_SHA256=f444804ff6865ac01d499dc43eab410ea3e2ca26799909e73388b7844e8eb3b7
-# Plugins to keep, as globs on lib/plugins/libcheck<name>.so; the whole set is about 1.4 GB.
-ARG ERIC_PLUGINS="UStVA_* USt_*"
+# Which forms the build carries: private, small-business, company or full (ERiC's whole set, about 1.4 GB).
+ARG ERIC_PACKAGE=small-business
+# Instead of a package, plugins as globs on lib/plugins/libcheck<name>.so.
+ARG ERIC_PLUGINS=
+# Forms ERiC ships per tax year are kept from this year on; four years back covers late returns.
+ARG ERIC_FROM_YEAR=2022
 ARG VERSION=dev
 
 FROM --platform=$BUILDPLATFORM debian:trixie-slim AS eric
 ARG ERIC_VERSION
 ARG ERIC_RELEASE
 ARG ERIC_SHA256
+ARG ERIC_PACKAGE
 ARG ERIC_PLUGINS
+ARG ERIC_FROM_YEAR
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip \
     && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSLo /tmp/eric.jar "https://download.elster.de/download/eric/eric_${ERIC_RELEASE}/ERiC-${ERIC_VERSION}-Linux-x86_64.jar" \
@@ -26,9 +33,23 @@ RUN curl -fsSLo /tmp/eric.jar "https://download.elster.de/download/eric/eric_${E
     && mkdir -p /out/lib/plugins \
     && cp "$src/lib/libericapi.so" "$src/lib/libericxerces.so" "$src/lib/libeSigner.so" /out/lib/ \
     && cp "$src/lib/plugins/libcommonData.so" /out/lib/plugins/ \
-    && for p in $ERIC_PLUGINS; do cp $src/lib/plugins/libcheck$p.so /out/lib/plugins/; done \
+    && private="ESt_* Vollmachten Einspruch ElsterNachricht ElsterDatenabholung ElsterBereitstellung" \
+    && small_business="$private UStVA_* USt_* EUER_* GewSt_* ZMDO" \
+    && company="$small_business KSt_* KStZ_* GewStZ_* Bilanz_* FEIN_* FEINBeteiligtendaten LStA_* KapEStA_*" \
+    && case "$ERIC_PACKAGE" in \
+         private) globs="$private" ;; small-business) globs="$small_business" ;; company) globs="$company" ;; full) globs="*" ;; \
+         *) echo "unknown ERIC_PACKAGE $ERIC_PACKAGE" >&2; exit 1 ;; \
+       esac \
+    && set -f && for p in ${ERIC_PLUGINS:-$globs}; do \
+         set +f; for f in $src/lib/plugins/libcheck$p.so; do \
+           [ -e "$f" ] || { echo "no plugin matches $p" >&2; exit 1; }; \
+           year=$(basename "$f" .so | sed -n 's/.*_\([0-9]\{4\}\)$/\1/p'); \
+           if [ -z "$year" ] || [ "$year" -ge "$ERIC_FROM_YEAR" ]; then cp "$f" /out/lib/plugins/; fi; \
+         done; \
+       done \
     && cp "$src/lizenz.pdf" /out/ERiC-lizenz.pdf \
     && echo "${ERIC_VERSION}" > /out/ERIC_VERSION \
+    && if [ -n "$ERIC_PLUGINS" ]; then echo custom; else echo "$ERIC_PACKAGE"; fi > /out/ERIC_PACKAGE \
     && rm -rf /tmp/eric /tmp/eric.jar
 
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS build
@@ -67,9 +88,11 @@ ENTRYPOINT ["/usr/bin/qemu-x86_64", "-L", "/amd64", "/eric/eric-rest"]
 FROM image-${TARGETARCH}
 ARG VERSION
 ARG ERIC_VERSION
+ARG ERIC_PACKAGE
 LABEL org.opencontainers.image.source="https://github.com/siemendev/eric-rest" \
       org.opencontainers.image.description="HTTP API with an OpenAPI contract for ERiC, the ELSTER library" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${VERSION}" \
-      io.github.siemendev.eric-rest.eric-version="${ERIC_VERSION}"
+      io.github.siemendev.eric-rest.eric-version="${ERIC_VERSION}" \
+      io.github.siemendev.eric-rest.package="${ERIC_PACKAGE}"
 EXPOSE 8080

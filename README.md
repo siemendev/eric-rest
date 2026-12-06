@@ -21,19 +21,22 @@ as `ERiC-lizenz.pdf` in every release and image.
 
 ## Run it
 
+eric-rest comes in four packages that differ only in the forms they carry; see
+[Packages](#packages). `latest` is `small-business`.
+
 Docker (`linux/amd64` natively, `linux/arm64` under emulation, see below):
 
 ```bash
-docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=12345 ghcr.io/siemendev/eric-rest:latest
+docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=12345 ghcr.io/siemendev/eric-rest:small-business
 curl -s localhost:8080/openapi.yaml
 ```
 
-Binary (Linux x86-64): download `eric-rest_<version>_linux_amd64.tar.gz` from the
+Binary (Linux x86-64): download `eric-rest_<version>_<package>_linux_amd64.tar.gz` from the
 [releases](https://github.com/siemendev/eric-rest/releases); it contains the binary, the ERiC libraries in `lib/`
 and ERiC's licence.
 
 ```bash
-tar xzf eric-rest_*_linux_amd64.tar.gz && cd eric-rest_*_linux_amd64
+tar xzf eric-rest_*_small-business_linux_amd64.tar.gz && cd eric-rest_*_small-business_linux_amd64
 ./eric-rest --manufacturer-id 12345
 ```
 
@@ -91,13 +94,25 @@ curl -s localhost:8080/tax-numbers -H 'Content-Type: application/json' -d '{"not
 
 When ERiC turns the input down, the answer is a `422` with ERiC's return code and text.
 
-## What is in the image
+## Packages
 
-Only the libraries a VAT return needs: `libericapi`, its dependencies and the plugins `UStVA_*`, `USt_*` and
-`commonData`. ERiC's full plugin set is about 1.4 GB. Build your own image for other forms:
+ERiC's plugins for all forms and tax years come to about 1.4 GB. Each package carries `libericapi`, its
+dependencies, `commonData` and the plugins for its forms, each from tax year 2022 on (four years back covers late
+returns). Every package builds on the one before it.
+
+| Package          | Adds                                                                                                   | Size   |
+|------------------|--------------------------------------------------------------------------------------------------------|--------|
+| `private`        | income tax (`ESt`), Datenabholung and Bescheiddaten, `Vollmachten`, `Einspruch`, `ElsterNachricht`     | 130 MB |
+| `small-business` | VAT (`UStVA`, `USt`), `EUER`, trade tax (`GewSt`), `ZMDO`                                              | 250 MB |
+| `company`        | corporate tax (`KSt`, `KStZ`, `GewStZ`), E-Bilanz (`Bilanz`), `FEIN`, `LStA`, `KapEStA`                | 650 MB |
+| `full`           | every other plugin                                                                                     | 940 MB |
+
+Images are tagged `<version>-<package>`, `<major>.<minor>-<package>`, `<major>-<package>` and `<package>`; the plain
+version tags and `latest` are `small-business`. `GET /version` names the package. To build your own:
 
 ```bash
-docker buildx build --build-arg ERIC_PLUGINS="UStVA_* USt_* ESt_2025 EUER_*" -t eric-rest .
+docker buildx build --build-arg ERIC_PACKAGE=company -t eric-rest .
+docker buildx build --build-arg ERIC_PLUGINS="UStVA_* ESt_*" --build-arg ERIC_FROM_YEAR=2024 -t eric-rest .
 ```
 
 ERiC exists for x86-64 only. The `arm64` image runs the amd64 binary under qemu's user-mode emulator inside the
@@ -108,7 +123,8 @@ validating and sending returns.
 
 The tax administration raises the minimum ERiC version every spring; older versions can no longer send. New forms
 for the coming year arrive with the autumn release. To move to a new ERiC, set `ERIC_VERSION`, `ERIC_RELEASE` and
-`ERIC_SHA256` at the top of the [`Dockerfile`](Dockerfile) and cut a release.
+`ERIC_SHA256` at the top of the [`Dockerfile`](Dockerfile) and cut a release. With the autumn release, also move
+`ERIC_FROM_YEAR` on by one.
 
 ## Development
 

@@ -299,6 +299,11 @@ type TaxOfficeEntry struct {
 type Version struct {
 	Libraries []Library `json:"libraries"`
 
+	// Package The forms package the build carries (`private`, `small-business`, `company`, `full` or `custom`).
+	//
+	// Example: small-business
+	Package *string `json:"package,omitempty"`
+
 	// Service eric-rest's version.
 	Service string `json:"service"`
 }

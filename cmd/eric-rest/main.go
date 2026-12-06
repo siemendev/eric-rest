@@ -51,6 +51,15 @@ func defaultLibDir() string {
 	return filepath.Join(filepath.Dir(exe), "lib")
 }
 
+// ericPackage reads the forms package the build wrote next to the lib directory.
+func ericPackage(libDir string) string {
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Clean(libDir)), "ERIC_PACKAGE"))
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+
 func main() {
 	fs := flag.NewFlagSet("eric-rest", flag.ExitOnError)
 	id := fs.String("manufacturer-id", env("ERIC_MANUFACTURER_ID", ""), "your ELSTER manufacturer ID (Hersteller-ID), env ERIC_MANUFACTURER_ID")
@@ -87,6 +96,7 @@ func main() {
 			ERiC:           lib,
 			ManufacturerID: *id,
 			ServiceVersion: version,
+			Package:        ericPackage(*libDir),
 			TmpDir:         os.TempDir(),
 			Log:            log,
 		}).Handler(),

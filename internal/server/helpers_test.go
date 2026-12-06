@@ -16,7 +16,7 @@ import (
 
 func call(t *testing.T, f *fakeERiC, method, path, body string) (int, any) {
 	t.Helper()
-	srv := httptest.NewServer((&Server{ERiC: f, ManufacturerID: "12345", ServiceVersion: "v1.2.3", TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
+	srv := httptest.NewServer((&Server{ERiC: f, ManufacturerID: "12345", ServiceVersion: "v1.2.3", Package: "small-business", TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
 	defer srv.Close()
 	req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -53,7 +53,7 @@ func TestVersion(t *testing.T) {
 	<Bibliothek><Name>libericapi.so</Name><Produktversion>45, 2, 4, 0</Produktversion><Dateiversion>2026, 45, 2, 4</Dateiversion></Bibliothek>
 </EricVersion>`}}
 	status, out := call(t, f, "GET", "/version", "")
-	expect(t, status, out, 200, `{"service":"v1.2.3","libraries":[{"name":"libericapi.so","productVersion":"45.2.4.0","fileVersion":"2026.45.2.4"}]}`)
+	expect(t, status, out, 200, `{"service":"v1.2.3","package":"small-business","libraries":[{"name":"libericapi.so","productVersion":"45.2.4.0","fileVersion":"2026.45.2.4"}]}`)
 }
 
 func TestCheck(t *testing.T) {
