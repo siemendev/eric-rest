@@ -3,6 +3,61 @@
 What changed in each release of eric-rest. The newest release is at the top; every section is also the text of
 its [GitHub release](https://github.com/siemendev/eric-rest/releases).
 
+## 1.4.0 (2026-12-07)
+
+A big round of API and operations improvements: data set answers come as JSON, errors follow RFC 9457, a
+consistent set of routes replaces the 1.0 ones, and eric-rest can now protect itself with tokens, HTTPS and client
+certificates. Everything stays backwards compatible within 1.x.
+
+### Action needed
+
+- Move to the new routes: `POST /data-sets/validate`, `/data-sets/send`, `/data-sets/print`, `/identifiers/check`,
+  `/tax-numbers/convert`, `/certificates/inspect`, `/data-retrieval/decrypt`, and `GET /states`,
+  `/states/{state}/tax-offices`, `/test-tax-offices`, `/data-types/{dataTypeVersion}/selection-lists`. The 1.0 routes
+  keep working until 2.0 and answer with a `Deprecation` and a `Link` header naming their successor. The
+  `/data-sets` routes answer a rejected data set with `422` (findings included) instead of `200` with `ok: false`.
+  See [Deprecated routes](https://github.com/siemendev/eric-rest#deprecated-routes).
+- If your client reads `error` from error answers, read `detail` instead: `error` goes away in 2.0, and error
+  answers then come as `application/problem+json`.
+- If you set `ERIC_REST_LISTEN`, rename it to `ERIC_LISTEN`. The old name still works and logs a warning; it goes
+  away in 2.0.
+
+### The big things
+
+**Findings and ticket as JSON.** Data set answers now carry ERiC's validation findings, the transfer ticket and the
+tax office server's return codes as JSON (`findings`, `ticket`, `server`, `teleNumbers`), so clients no longer parse
+XML out of the answer. The raw `result` and `serverResponse` XML stay. See [API](https://github.com/siemendev/eric-rest#api).
+
+**Standard error answers.** Every error now carries the RFC 9457 fields `type`, `title`, `status` and `detail`,
+plus `requestId`; `error` and `code` stay for now. Bad requests say what is wrong instead of "invalid request", and
+every error is JSON, unknown paths and wrong methods included. See
+[Errors](https://github.com/siemendev/eric-rest#errors).
+
+**Optional authentication.** Bearer tokens (`ERIC_API_TOKENS`, `ERIC_API_TOKENS_FILE`, several at once for
+rotation), HTTPS (`ERIC_TLS_CERT`, `ERIC_TLS_KEY`, reloaded when renewed) and client certificates
+(`ERIC_TLS_CLIENT_CA`). All off by default; without them eric-rest warns at start-up that anyone who reaches it can
+send under your manufacturer ID. See [Securing it](https://github.com/siemendev/eric-rest#securing-it).
+
+### Good to know
+
+- `POST /data-sets/print` answers the PDF itself as `application/pdf`.
+- `dataTypeVersion` is optional for most data types; eric-rest reads it from the XML.
+- The request body limit went from a fixed 4 MB to 32 MB, configurable with `ERIC_MAX_BODY`; a larger body gets a
+  `413`.
+- `GET /metrics` serves Prometheus metrics: requests, ERiC calls and the ERiC queue.
+- Every request gets an access log record and an `X-Request-ID` header, taken from the caller or generated, which
+  every log record of the request carries too.
+- `ERIC_SERVICE_LOG_LEVEL` filters eric-rest's own log; `ERIC_LOG_LEVEL` still filters only ERiC's.
+- A request whose client gave up while waiting for ERiC is no longer run, so a send whose caller is gone does not
+  go out. ERiC calls run one at a time per instance; to handle more at once, run more instances.
+- `GET /openapi.json` serves the contract as JSON, and both spec documents name the running version.
+- `/process` reports a requested PDF it could not read in `pdfError` instead of leaving it out silently.
+
+### Fixed
+
+- Shutting down while requests still waited for ERiC could crash the process; they now get an error and the
+  service stops cleanly.
+
 ## 1.3.0 (2026-12-07)
 
 Every package now also comes as a slim variant with only the current tax years, ERiC's log moves into the
