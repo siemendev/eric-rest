@@ -33,6 +33,19 @@ type problem struct {
 	typ    problemType
 	detail string
 	code   int32
+	// dataSet is what ERiC and the tax office server said about a rejected data set.
+	dataSet *dataSetDetails
+}
+
+// dataSetDetails are the fields api.RejectedDataSet adds to api.Error.
+type dataSetDetails struct {
+	Result                 *string           `json:"result,omitempty"`
+	ServerResponse         *string           `json:"serverResponse,omitempty"`
+	Findings               *[]api.Finding    `json:"findings,omitempty"`
+	TeleNumbers            *[]string         `json:"teleNumbers,omitempty"`
+	RegistrationReferences *[]string         `json:"registrationReferences,omitempty"`
+	Ticket                 *string           `json:"ticket,omitempty"`
+	Server                 *api.ServerAnswer `json:"server,omitempty"`
 }
 
 func httpProblem(status int, detail string) problem { return problem{status: status, detail: detail} }
@@ -61,7 +74,10 @@ func (p problem) write(w http.ResponseWriter) error {
 	h.Set("Content-Type", "application/json")
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(p.status)
-	return json.NewEncoder(w).Encode(b)
+	return json.NewEncoder(w).Encode(struct {
+		body
+		*dataSetDetails
+	}{b, p.dataSet})
 }
 
 func statusText(status int) string {
@@ -83,6 +99,18 @@ func (p problem) VisitTaxOfficeResponse(w http.ResponseWriter) error       { ret
 func (p problem) VisitSelectionListsResponse(w http.ResponseWriter) error  { return p.write(w) }
 func (p problem) VisitCertificateResponse(w http.ResponseWriter) error     { return p.write(w) }
 func (p problem) VisitDecryptResponse(w http.ResponseWriter) error         { return p.write(w) }
+
+func (p problem) VisitValidateDataSetResponse(w http.ResponseWriter) error        { return p.write(w) }
+func (p problem) VisitSendDataSetResponse(w http.ResponseWriter) error            { return p.write(w) }
+func (p problem) VisitPrintDataSetResponse(w http.ResponseWriter) error           { return p.write(w) }
+func (p problem) VisitCheckIdentifierResponse(w http.ResponseWriter) error        { return p.write(w) }
+func (p problem) VisitConvertTaxNumberResponse(w http.ResponseWriter) error       { return p.write(w) }
+func (p problem) VisitStatesResponse(w http.ResponseWriter) error                 { return p.write(w) }
+func (p problem) VisitStateTaxOfficesResponse(w http.ResponseWriter) error        { return p.write(w) }
+func (p problem) VisitTestTaxOfficesResponse(w http.ResponseWriter) error         { return p.write(w) }
+func (p problem) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error { return p.write(w) }
+func (p problem) VisitInspectCertificateResponse(w http.ResponseWriter) error     { return p.write(w) }
+func (p problem) VisitDecryptDataResponse(w http.ResponseWriter) error            { return p.write(w) }
 
 // decodeError explains why a request body could not be decoded without quoting any of it: bodies carry
 // certificates, PINs and tax data.

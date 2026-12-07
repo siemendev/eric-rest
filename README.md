@@ -14,7 +14,7 @@ ERiC itself is not: the build downloads the official package from the tax admini
 checks it against a pinned SHA-256.
 
 - Stateless. The certificate and its PIN come with each send request; nothing is stored.
-- Safe by default. A data set without a `Testmerker` (a real return) is only sent with `send.live: true`.
+- Safe by default. A data set without a `Testmerker` (a real return) is only sent with `live: true`.
 - Your manufacturer ID (Hersteller-ID) is set once on the service and written into every data set.
 
 ## Before you start: ERiC's licence
@@ -130,44 +130,64 @@ by the return code of `/process` (`0` is success); and ERiC's queue, which runs 
 `eric_rest_eric_queue_waiting`, `eric_rest_eric_queue_running` and `eric_rest_eric_queue_wait_seconds`. Go's
 runtime and process metrics come along.
 
-`POST /process` validates a complete ELSTER XML data set, optionally prints it and sends it:
+A data set is a complete ELSTER XML document, TransferHeader and DatenTeil, sent as a JSON string. Three routes take
+one:
+
+| Endpoint                   | What it does                                                                     |
+|----------------------------|----------------------------------------------------------------------------------|
+| `POST /data-sets/validate` | validates the data set; with `"pdf": true` also prints it, as a preview          |
+| `POST /data-sets/print`    | validates the data set and answers the PDF itself (`application/pdf`), a preview |
+| `POST /data-sets/send`     | validates the data set and sends it to the tax office                            |
 
 ```bash
-curl -s localhost:8080/process -H 'Content-Type: application/json' -d @- <<EOF
+curl -s localhost:8080/data-sets/send -H 'Content-Type: application/json' -d @- <<EOF
 {
-  "dataTypeVersion": "UStVA_2026",
   "xml": $(jq -Rs . < ustva.xml),
-  "pdf": true,
-  "send": { "certificate": "$(base64 -w0 < certificate.pfx)", "pin": "123456" }
+  "certificate": "$(base64 -w0 < certificate.pfx)",
+  "pin": "123456",
+  "pdf": true
 }
 EOF
 ```
 
-The answer carries ERiC's return code (`ok`, `code`, `message`), its result XML (`result`), after a send the tax
-office server's response XML (`serverResponse`), and the PDF when asked for. What clients need most from the XML
-comes as JSON too: the validation errors and hints in `findings`, the Telenummer in `teleNumbers`, and after a send
-the transfer ticket in `ticket` and the server's return codes in `server`. Should ERiC succeed but the PDF be
-unreadable, `pdfError` says so instead; the data set was processed, and sent if asked, all the same. The data set
-formats are documented in the ELSTER developer area.
+`200` means the data set passed ERiC's checks and, when sent, the tax office server accepted it. The answer carries
+ERiC's result XML (`result`), after a send the server's response XML (`serverResponse`), and the PDF when asked
+for. What clients need most from the XML comes as JSON too: hints in `findings`, the Telenummer in `teleNumbers`,
+and after a send the transfer ticket in `ticket` and the server's return codes in `server`. Should the PDF be
+unreadable, `pdfError` says so instead; the data set was processed, and sent, all the same. When ERiC or the server
+turns the data set down, the answer is a [`422`](#error-rejected) carrying the same fields. The data set formats are
+documented in the ELSTER developer area.
+
+A data set without a `Testmerker` is a real return: `/data-sets/send` sends it only with `"live": true`, and
+refuses `live` for a data set that has one.
+
+`dataTypeVersion`, ERiC's name for the data type and year such as `UStVA_2026`, may be left out: eric-rest then
+reads it from the data set, from the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the
+Nutzdaten root element, the way ERiC's Datenartversionmatrix names them. That covers the data types of every
+Verfahren except E-Bilanz (its taxonomy is not in the XML), `IBANMeldung` and the `ElsterLohn2` notifications; the
+annual returns from the year they moved to the new Nutzdaten structure (2019 to 2021, depending on the return);
+UStVA and LStA from 2021; and `KapEStInvStG` from 2022. A data set eric-rest cannot name needs `dataTypeVersion`;
+without it the answer is `400`. A `dataTypeVersion` that contradicts the data set is a `400` too.
 
 Around that, ERiC's helpers, answered as JSON:
 
-| Endpoint                                    | What it does                                                                   |
-|---------------------------------------------|--------------------------------------------------------------------------------|
-| `GET /version`                              | eric-rest's version, its package and the versions of the loaded ERiC libraries |
-| `POST /check`                               | checks a tax number, tax office number, tax ID, W-IdNr, IBAN, BIC or EW-Az     |
-| `POST /tax-numbers`                         | converts a tax number between ELSTER's 13 digits and the notice format         |
-| `GET /tax-offices/states`                   | the states' tax office numbers                                                 |
-| `GET /tax-offices?state=28` or `?test=true` | a state's tax offices, or the test tax offices                                 |
-| `GET /tax-offices/{number}`                 | a tax office's addresses, contacts, bank accounts and opening hours            |
-| `GET /selection-lists/{dataTypeVersion}`    | the selection lists of a data type's open enumeration fields                   |
-| `POST /certificate`                         | a certificate's properties; also tells whether the PIN is right                |
-| `POST /decrypt`                             | decrypts data fetched with ElsterDatenabholung                                 |
+| Endpoint                                            | What it does                                                                   |
+|-----------------------------------------------------|--------------------------------------------------------------------------------|
+| `GET /version`                                      | eric-rest's version, its package and the versions of the loaded ERiC libraries |
+| `POST /identifiers/check`                           | checks a tax number, tax office number, tax ID, W-IdNr, IBAN, BIC or EW-Az     |
+| `POST /tax-numbers/convert`                         | converts a tax number between ELSTER's 13 digits and the notice format         |
+| `GET /states`                                       | the states' tax office numbers                                                 |
+| `GET /states/{state}/tax-offices`                   | a state's tax offices                                                          |
+| `GET /test-tax-offices`                             | the tax offices for test data sets                                             |
+| `GET /tax-offices/{number}`                         | a tax office's addresses, contacts, bank accounts and opening hours            |
+| `GET /data-types/{dataTypeVersion}/selection-lists` | the selection lists of a data type's open enumeration fields                   |
+| `POST /certificates/inspect`                        | a certificate's properties; also tells whether the PIN is right                |
+| `POST /data-retrieval/decrypt`                      | decrypts data fetched with ElsterDatenabholung                                 |
 
-`/process` and `/selection-lists` only know the forms of the running [package](#packages).
+The `/data-sets` routes and the selection lists only know the forms of the running [package](#packages).
 
 ```bash
-curl -s localhost:8080/tax-numbers -H 'Content-Type: application/json' -d '{"notice":"181/815/08155","state":"91"}'
+curl -s localhost:8080/tax-numbers/convert -H 'Content-Type: application/json' -d '{"notice":"181/815/08155","state":"91"}'
 # {"elster":"9181081508155","notice":"181/815/08155"}
 ```
 
@@ -181,6 +201,26 @@ access log shows it with status `499`. A call ERiC has already started runs to t
 
 Without [API tokens or client certificates](#securing-it), anyone who reaches eric-rest can send data sets under
 the operator's manufacturer ID.
+
+### Deprecated routes
+
+The routes of 1.0 keep working until 2.0 and answer as they did. Each answer carries `Deprecation: true` and a
+`Link` header with `rel="successor-version"` naming the route to move to.
+
+| Deprecated                               | Use instead                                                                       |
+|------------------------------------------|-----------------------------------------------------------------------------------|
+| `POST /process`                          | `POST /data-sets/validate`, or `POST /data-sets/send` with `send`'s fields at top |
+| `POST /check`                            | `POST /identifiers/check`                                                         |
+| `POST /tax-numbers`                      | `POST /tax-numbers/convert`                                                       |
+| `GET /tax-offices/states`                | `GET /states`                                                                     |
+| `GET /tax-offices?state=28`              | `GET /states/28/tax-offices`                                                      |
+| `GET /tax-offices?test=true`             | `GET /test-tax-offices`                                                           |
+| `GET /selection-lists/{dataTypeVersion}` | `GET /data-types/{dataTypeVersion}/selection-lists`                               |
+| `POST /certificate`                      | `POST /certificates/inspect`                                                      |
+| `POST /decrypt`                          | `POST /data-retrieval/decrypt`                                                    |
+
+`/process` answers `200` whatever ERiC said, with `ok: false` when it turned the data set down, where the
+`/data-sets` routes answer `422`. `dataTypeVersion` is optional on `/process` too.
 
 ### Errors
 
@@ -207,17 +247,40 @@ itself) have the `type` `about:blank` and the HTTP status text as `title`. The o
 
 `422`: ERiC turned the input down; `code` and `detail` are its return code and text.
 
+For a data set, on the `/data-sets` routes, the problem also carries what ERiC and the tax office server said about
+it, as far as there is anything: the validation errors and hints in `findings` and ERiC's result XML in `result`;
+after a send the server turned down, the transfer ticket in `ticket`, the server's return codes in `server` and its
+response XML in `serverResponse`. Such a data set did go out: keep the ticket, and correct the data set before
+sending it again.
+
+```json
+{
+  "type": "https://github.com/siemendev/eric-rest#error-rejected",
+  "title": "ERiC rejected the input",
+  "status": 422,
+  "detail": "Fehler während der Plausibilitätsprüfung, Datensatz nicht plausibel.",
+  "requestId": "3W4WGIZ4JOONEPD245TX5YCNL5",
+  "error": "Fehler während der Plausibilitätsprüfung, Datensatz nicht plausibel.",
+  "code": 610001002,
+  "findings": [
+    {"severity": "error", "text": "Der Datensatz enthält keinen Zeitraum.", "payloadTicket": "1"}
+  ],
+  "result": "<EricBearbeiteVorgang xmlns=\"http://www.elster.de/EricXML/1.0/EricBearbeiteVorgang\">…</EricBearbeiteVorgang>"
+}
+```
+
 #### error-no-data
 
 `404`: ERiC has no data for the tax office or the data type's selection lists asked for.
 
 #### error-testmerker-missing
 
-`400`: the data set to send has no Testmerker, but `send.live` is not set; set it to file a real return.
+`400`: the data set to send has no Testmerker, but `live` (`send.live` on `/process`) is not set; set it to file a
+real return.
 
 #### error-testmerker-present
 
-`400`: `send.live` is set, but the data set still has a Testmerker.
+`400`: `live` (`send.live` on `/process`) is set, but the data set still has a Testmerker.
 
 ## Packages
 

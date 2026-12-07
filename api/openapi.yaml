@@ -21,6 +21,9 @@ info:
     Authentication is optional and off unless the operator turns it on. With API tokens configured, every request
     except `GET /healthz` needs `Authorization: Bearer <token>`; with a client CA configured, it needs a TLS client
     certificate signed by that CA. Either missing or wrong is answered with `401`.
+
+    The operations marked deprecated are the routes of 1.0, kept until 2.0. They answer as before, with the headers
+    `Deprecation: true` and `Link: <successor>; rel="successor-version"` naming the route to move to.
 security:
   - {}
   - bearerAuth: []
@@ -56,39 +59,6 @@ paths:
                 type: object
         "401":
           $ref: "#/components/responses/Unauthorized"
-  /process:
-    post:
-      operationId: process
-      summary: Validate a data set, optionally print it and send it.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProcessRequest"
-      responses:
-        "200":
-          description: ERiC ran. `ok` says whether the data set passed (and, when sent, was accepted).
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ProcessResult"
-        "400":
-          description: The request is incomplete or contradicts itself.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "413":
-          $ref: "#/components/responses/TooLarge"
-        "500":
-          description: ERiC could not be called.
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
   /version:
     get:
       operationId: version
@@ -104,9 +74,96 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/Failed"
-  /check:
+  /data-sets/validate:
     post:
-      operationId: check
+      operationId: validateDataSet
+      summary: Validate a data set, optionally with a PDF preview.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ValidateRequest"
+      responses:
+        "200":
+          description: The data set passed ERiC's checks.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/DataSetRejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /data-sets/send:
+    post:
+      operationId: sendDataSet
+      summary: Validate a data set and send it to the tax office.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendRequest"
+      responses:
+        "200":
+          description: The data set passed ERiC's checks and the tax office server accepted it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/DataSetRejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /data-sets/print:
+    post:
+      operationId: printDataSet
+      summary: Validate a data set and print it as PDF.
+      description: Nothing is sent, so the PDF carries ERiC's preview watermark.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PrintRequest"
+      responses:
+        "200":
+          description: The printed data set.
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/DataSetRejected"
+        "500":
+          description: ERiC could not be called or produced no readable PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /identifiers/check:
+    post:
+      operationId: checkIdentifier
       summary: Check an identifier formally, as ERiC does before sending.
       requestBody:
         required: true
@@ -129,9 +186,9 @@ paths:
           $ref: "#/components/responses/TooLarge"
         "500":
           $ref: "#/components/responses/Failed"
-  /tax-numbers:
+  /tax-numbers/convert:
     post:
-      operationId: taxNumber
+      operationId: convertTaxNumber
       summary: Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
       requestBody:
         required: true
@@ -156,9 +213,9 @@ paths:
           $ref: "#/components/responses/Rejected"
         "500":
           $ref: "#/components/responses/Failed"
-  /tax-offices/states:
+  /states:
     get:
-      operationId: taxOfficeStates
+      operationId: states
       summary: The states' tax office numbers, the first two digits of a tax office number.
       responses:
         "200":
@@ -173,22 +230,18 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/Failed"
-  /tax-offices:
+  /states/{state}/tax-offices:
     get:
-      operationId: taxOffices
-      summary: The tax offices of one state, or the test tax offices.
+      operationId: stateTaxOffices
+      summary: The tax offices of one state.
       parameters:
         - name: state
-          in: query
-          description: The state's two-digit number from `/tax-offices/states`.
+          in: path
+          required: true
+          description: The state's two-digit number from `/states`.
           schema:
             type: string
             example: "28"
-        - name: test
-          in: query
-          description: List the tax offices for test data sets instead.
-          schema:
-            type: boolean
       responses:
         "200":
           description: The tax offices.
@@ -198,12 +251,27 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TaxOfficeEntry"
-        "400":
-          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /test-tax-offices:
+    get:
+      operationId: testTaxOffices
+      summary: The tax offices for test data sets.
+      responses:
+        "200":
+          description: The test tax offices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxOfficeEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/Failed"
   /tax-offices/{number}:
@@ -237,10 +305,257 @@ paths:
           $ref: "#/components/responses/Rejected"
         "500":
           $ref: "#/components/responses/Failed"
+  /data-types/{dataTypeVersion}/selection-lists:
+    get:
+      operationId: dataTypeSelectionLists
+      summary: The selection lists of a data type version's open enumeration fields.
+      parameters:
+        - name: dataTypeVersion
+          in: path
+          required: true
+          schema:
+            type: string
+            example: ESt_2025
+        - name: field
+          in: query
+          description: Only this field's list.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SelectionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: The data type version (or field) has no selection lists, or its plugin is not installed.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /certificates/inspect:
+    post:
+      operationId: inspectCertificate
+      summary: Open a software certificate and read its properties.
+      description: Also tells whether the PIN is right before a send needs it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CertificateRequest"
+      responses:
+        "200":
+          description: The certificate's signature and encryption keys.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Certificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /data-retrieval/decrypt:
+    post:
+      operationId: decryptData
+      summary: Decrypt data fetched with ElsterDatenabholung.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DecryptRequest"
+      responses:
+        "200":
+          description: The decrypted data.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Decrypted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /process:
+    post:
+      operationId: process
+      summary: Validate a data set, optionally print it and send it.
+      description: Deprecated; use `POST /data-sets/validate`, or `POST /data-sets/send` to send. Removed in 2.0.
+      deprecated: true
+      x-deprecated-reason: Use POST /data-sets/validate or POST /data-sets/send; removed in 2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProcessRequest"
+      responses:
+        "200":
+          description: ERiC ran. `ok` says whether the data set passed (and, when sent, was accepted).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcessResult"
+        "400":
+          description: The request is incomplete or contradicts itself.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          description: ERiC could not be called.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /check:
+    post:
+      operationId: check
+      summary: Check an identifier formally, as ERiC does before sending.
+      description: Deprecated; use `POST /identifiers/check`. Removed in 2.0.
+      deprecated: true
+      x-deprecated-reason: Use POST /identifiers/check; removed in 2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckRequest"
+      responses:
+        "200":
+          description: ERiC checked the value.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-numbers:
+    post:
+      operationId: taxNumber
+      summary: Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
+      description: Deprecated; use `POST /tax-numbers/convert`. Removed in 2.0.
+      deprecated: true
+      x-deprecated-reason: Use POST /tax-numbers/convert; removed in 2.0.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxNumberRequest"
+      responses:
+        "200":
+          description: The tax number is valid; both formats.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxNumber"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/TooLarge"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-offices/states:
+    get:
+      operationId: taxOfficeStates
+      summary: The states' tax office numbers, the first two digits of a tax office number.
+      description: Deprecated; use `GET /states`. Removed in 2.0.
+      deprecated: true
+      x-deprecated-reason: Use GET /states; removed in 2.0.
+      responses:
+        "200":
+          description: All states; some have more than one number.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxOfficeEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/Failed"
+  /tax-offices:
+    get:
+      operationId: taxOffices
+      summary: The tax offices of one state, or the test tax offices.
+      description: Deprecated; use `GET /states/{state}/tax-offices`, or `GET /test-tax-offices`. Removed in
+        2.0.
+      deprecated: true
+      x-deprecated-reason: Use GET /states/{state}/tax-offices or GET /test-tax-offices; removed in 2.0.
+      parameters:
+        - name: state
+          in: query
+          description: The state's two-digit number from `/tax-offices/states`.
+          schema:
+            type: string
+            example: "28"
+        - name: test
+          in: query
+          description: List the tax offices for test data sets instead.
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: The tax offices.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TaxOfficeEntry"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Rejected"
+        "500":
+          $ref: "#/components/responses/Failed"
   /selection-lists/{dataTypeVersion}:
     get:
       operationId: selectionLists
       summary: The selection lists of a data type version's open enumeration fields.
+      description: Deprecated; use `GET /data-types/{dataTypeVersion}/selection-lists`. Removed in
+        2.0.
+      deprecated: true
+      x-deprecated-reason: Use GET /data-types/{dataTypeVersion}/selection-lists; removed in 2.0.
       parameters:
         - name: dataTypeVersion
           in: path
@@ -278,7 +593,10 @@ paths:
     post:
       operationId: certificate
       summary: Open a software certificate and read its properties.
-      description: Also tells whether the PIN is right before a send needs it.
+      description: Also tells whether the PIN is right before a send needs it. Deprecated; use `POST /certificates/inspect`. Removed
+        in 2.0.
+      deprecated: true
+      x-deprecated-reason: Use POST /certificates/inspect; removed in 2.0.
       requestBody:
         required: true
         content:
@@ -306,6 +624,9 @@ paths:
     post:
       operationId: decrypt
       summary: Decrypt data fetched with ElsterDatenabholung.
+      description: Deprecated; use `POST /data-retrieval/decrypt`. Removed in 2.0.
+      deprecated: true
+      x-deprecated-reason: Use POST /data-retrieval/decrypt; removed in 2.0.
       requestBody:
         required: true
         content:
@@ -354,6 +675,15 @@ components:
         application/json:
           schema:
             $ref: "#/components/schemas/Error"
+    DataSetRejected:
+      description: |
+        ERiC rejected the data set: it failed validation, its certificate could not be used, or the tax office server
+        turned the send down. The problem carries ERiC's findings and, after a send, the ticket and the server's
+        answer.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/RejectedDataSet"
     Unauthorized:
       description: |
         The service requires authentication and the request has no valid bearer token or TLS client certificate.
@@ -375,12 +705,10 @@ components:
   schemas:
     ProcessRequest:
       type: object
-      required: [dataTypeVersion, xml]
+      required: [xml]
       properties:
         dataTypeVersion:
-          type: string
-          description: ERiC's datenartVersion, e.g. `UStVA_2026`.
-          example: UStVA_2026
+          $ref: "#/components/schemas/DataTypeVersion"
         xml:
           type: string
           description: |
@@ -392,6 +720,67 @@ components:
           description: Return the printed return as PDF (a preview unless it was sent).
         send:
           $ref: "#/components/schemas/Send"
+    DataTypeVersion:
+      type: string
+      description: |
+        ERiC's datenartVersion, e.g. `UStVA_2026`. Optional: without it the service reads it from the data set, from
+        the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
+        as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
+        older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
+        data set.
+      example: UStVA_2026
+    ValidateRequest:
+      type: object
+      required: [xml]
+      properties:
+        dataTypeVersion:
+          $ref: "#/components/schemas/DataTypeVersion"
+        xml:
+          type: string
+          description: |
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
+            the service sets its own.
+        pdf:
+          type: boolean
+          default: false
+          description: Return the printed data set as PDF, with ERiC's preview watermark.
+    PrintRequest:
+      type: object
+      required: [xml]
+      properties:
+        dataTypeVersion:
+          $ref: "#/components/schemas/DataTypeVersion"
+        xml:
+          type: string
+          description: |
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
+            the service sets its own.
+    SendRequest:
+      type: object
+      required: [xml, certificate, pin]
+      properties:
+        dataTypeVersion:
+          $ref: "#/components/schemas/DataTypeVersion"
+        xml:
+          type: string
+          description: |
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
+            the service sets its own.
+        pdf:
+          type: boolean
+          default: false
+          description: Return the printed return as PDF, as sent.
+        certificate:
+          type: string
+          format: byte
+          description: The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
+        pin:
+          type: string
+          description: The certificate's PIN.
+        live:
+          type: boolean
+          default: false
+          description: Must be true to send a data set without a Testmerker, i.e. a real return.
     Send:
       type: object
       description: Present to send the data set after validation.
@@ -469,6 +858,95 @@ components:
           description: |
             Why `pdf` is missing although it was requested and ERiC succeeded. The data set was still processed and,
             when requested, sent; do not send it again to get the PDF.
+    DataSetResult:
+      type: object
+      description: A data set that passed ERiC's checks and, when sent, was accepted.
+      required: [code]
+      properties:
+        code:
+          type: integer
+          format: int32
+          description: ERiC's return code, 0.
+        result:
+          type: string
+          description: |
+            ERiC's result XML (hints, Telenummer). `findings`, `teleNumbers` and `registrationReferences` carry its
+            content as JSON.
+        serverResponse:
+          type: string
+          description: |
+            The tax office server's response XML, after a send. `ticket` and `server` carry its content as JSON.
+        findings:
+          type: array
+          description: ERiC's hints, in its order. Absent when there are none.
+          items:
+            $ref: "#/components/schemas/Finding"
+        teleNumbers:
+          type: array
+          description: |
+            The Telenummer ERiC generated for a sent data set: three characters, printed on the return and quoted in
+            correspondence with the tax office. One per data set; several only in a batch.
+          items:
+            type: string
+            example: NK9
+        registrationReferences:
+          type: array
+          description: |
+            ERiC's Ordnungsbegriff: for a return filed without a tax number (a new registration), the reference the
+            tax office files it under.
+          items:
+            type: string
+        ticket:
+          type: string
+          description: The transfer ticket of a send, from the server's response.
+          example: eh18036z6wkeow6h785tf2taqgfgt8pz
+        server:
+          $ref: "#/components/schemas/ServerAnswer"
+        pdf:
+          type: string
+          format: byte
+          description: The printed return, base64, when requested.
+        pdfError:
+          type: string
+          description: |
+            Why `pdf` is missing although it was requested. The data set was still processed and, when requested,
+            sent; do not send it again to get the PDF.
+    RejectedDataSet:
+      description: |
+        An `error-rejected` problem for a data set, with what ERiC and the tax office server said about it. A send the
+        server turned down was transmitted: keep its `ticket`.
+      allOf:
+        - $ref: "#/components/schemas/Error"
+        - type: object
+          properties:
+            result:
+              type: string
+              description: ERiC's result XML; `findings` carries its content as JSON.
+            serverResponse:
+              type: string
+              description: The tax office server's response XML, after a send.
+            findings:
+              type: array
+              description: ERiC's validation errors and hints, in its order. Absent when there are none.
+              items:
+                $ref: "#/components/schemas/Finding"
+            teleNumbers:
+              type: array
+              description: The Telenummer ERiC generated for a data set that was sent.
+              items:
+                type: string
+            registrationReferences:
+              type: array
+              description: ERiC's Ordnungsbegriff, for a return filed without a tax number.
+              items:
+                type: string
+            ticket:
+              type: string
+              description: |
+                The transfer ticket of a send the server turned down. It identifies the delivery, e.g. towards the
+                ELSTER hotline.
+            server:
+              $ref: "#/components/schemas/ServerAnswer"
     Error:
       type: object
       description: An RFC 9457 problem; see the description at the top.

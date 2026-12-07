@@ -8,8 +8,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -105,6 +103,9 @@ func (s *Server) handler() http.Handler {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		if _, pattern := mux.Handler(r); pattern != "" {
+			s.deprecate(w, r, pattern)
+		}
 		mux.ServeHTTP(w, r)
 	}))
 	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -161,83 +162,6 @@ func specWithVersion(spec []byte, version string) []byte {
 	out := append([]byte{}, spec[:m[3]]...)
 	out = append(out, " "+strconv.Quote(version)...)
 	return append(out, spec[m[1]:]...)
-}
-
-func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
-	req := request.Body
-	if req == nil || req.DataTypeVersion == "" || req.Xml == "" {
-		return badRequest("dataTypeVersion and xml are required"), nil
-	}
-
-	data, err := withManufacturer(req.Xml, s.ManufacturerID)
-	if err != nil {
-		return badRequest(err.Error()), nil
-	}
-
-	ereq := eric.Request{XML: data, DataTypeVersion: req.DataTypeVersion}
-	var cert *eric.Certificate
-	if send := req.Send; send != nil {
-		if len(send.Certificate) == 0 {
-			return badRequest("send.certificate is required"), nil
-		}
-		live := send.Live != nil && *send.Live
-		hasMarker := testMarker(data) != ""
-		if !live && !hasMarker {
-			return problem{status: http.StatusBadRequest, typ: errNoTestmerker, detail: "the data set has no Testmerker; set send.live to file a real return"}, nil
-		}
-		if live && hasMarker {
-			return problem{status: http.StatusBadRequest, typ: errLiveTestmerker, detail: "send.live is set but the data set has a Testmerker"}, nil
-		}
-		ereq.Send = true
-		cert = &eric.Certificate{PKCS12: send.Certificate, PIN: send.Pin}
-	}
-
-	if req.Pdf != nil && *req.Pdf {
-		dir, err := os.MkdirTemp(s.TmpDir, "print-")
-		if err != nil {
-			return failed(err), nil
-		}
-		defer os.RemoveAll(dir)
-		ereq.PDFPath = filepath.Join(dir, "return.pdf")
-	}
-
-	res, err := s.ERiC.Process(ctx, ereq, cert)
-	if ended(err) {
-		return cancelled, nil
-	}
-	if err != nil {
-		s.log(ctx).Error("eric", "err", err)
-		return failed(err), nil
-	}
-	out := api.Process200JSONResponse{Ok: res.Code == 0, Code: res.Code}
-	out.Message = nonEmpty(res.Message)
-	out.Result = nonEmpty(res.Result)
-	out.ServerResponse = nonEmpty(res.ServerResponse)
-	if res.Result != "" {
-		if err := readResult((*api.ProcessResult)(&out), res.Result); err != nil {
-			s.log(ctx).Warn("result unreadable", "err", err)
-		}
-	}
-	if res.ServerResponse != "" {
-		if err := readServerResponse((*api.ProcessResult)(&out), res.ServerResponse); err != nil {
-			s.log(ctx).Warn("server response unreadable", "err", err)
-		}
-	}
-	if ereq.PDFPath != "" {
-		pdf, err := os.ReadFile(ereq.PDFPath)
-		switch {
-		case err == nil && len(pdf) > 0:
-			out.Pdf = &pdf
-		case res.Code == 0:
-			if err == nil {
-				err = errors.New("empty file")
-			}
-			s.log(ctx).Error("pdf", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "err", err)
-			out.PdfError = nonEmpty("ERiC produced no readable PDF")
-		}
-	}
-	s.log(ctx).Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)
-	return out, nil
 }
 
 func testMarker(data string) string {
