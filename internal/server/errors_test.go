@@ -36,82 +36,67 @@ func errorCases() []errorCase {
 	noData := func() *fakeERiC { return &fakeERiC{err: &eric.Error{Code: codeNoData, Message: "keine Daten"}} }
 	broken := func() *fakeERiC { return &fakeERiC{err: errors.New("ERiC is gone")} }
 	garbage := func(name string) *fakeERiC { return &fakeERiC{out: map[string]string{name: "<"}} }
-	send := `"send":{"certificate":"cGZ4","pin":"1"}`
-	process := func(xml, extra string) string {
+	withXML := func(xml, extra string) string {
 		return `{"dataTypeVersion":"UStVA_2026","xml":"` + xml + `"` + extra + `}`
 	}
 	return []errorCase{
 		{"unknown endpoint", "GET", "/nope", "", &fakeERiC{}, 404, problemType{}, 0},
-		{"wrong method", "DELETE", "/process", "", &fakeERiC{}, 405, problemType{}, 0},
-		{"too large by length", "POST", "/process", strings.Repeat(" ", 2048), &fakeERiC{}, 413, problemType{}, 0},
-		{"bad json", "POST", "/process", "{", &fakeERiC{}, 400, problemType{}, 0},
-		{"bad parameter", "GET", "/tax-offices?test=maybe", "", &fakeERiC{}, 400, problemType{}, 0},
+		{"wrong method", "DELETE", "/data-sets/validate", "", &fakeERiC{}, 405, problemType{}, 0},
+		{"too large by length", "POST", "/data-sets/validate", strings.Repeat(" ", 2048), &fakeERiC{}, 413, problemType{}, 0},
+		{"bad json", "POST", "/data-sets/validate", "{", &fakeERiC{}, 400, problemType{}, 0},
 
-		{"process incomplete", "POST", "/process", `{}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"process no TransferHeader", "POST", "/process", process("<Elster/>", ""), &fakeERiC{}, 400, problemType{}, 0},
-		{"process no certificate", "POST", "/process", process(withMarker, `,"send":{"pin":"1"}`), &fakeERiC{}, 400, problemType{}, 0},
-		{"process no Testmerker", "POST", "/process", process(withoutMarker, ","+send), &fakeERiC{}, 400, errNoTestmerker, 0},
-		{"process live with Testmerker", "POST", "/process", process(withMarker, `,"send":{"certificate":"cGZ4","pin":"1","live":true}`), &fakeERiC{}, 400, errLiveTestmerker, 0},
-		{"process ERiC fails", "POST", "/process", process(withMarker, ""), broken(), 500, problemType{}, 0},
+		{"validate incomplete", "POST", "/data-sets/validate", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"validate no TransferHeader", "POST", "/data-sets/validate", withXML("<Elster/>", ""), &fakeERiC{}, 400, problemType{}, 0},
+		{"validate no dataTypeVersion", "POST", "/data-sets/validate", `{"xml":"` + withMarker + `"}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"validate ERiC fails", "POST", "/data-sets/validate", withXML(withMarker, ""), broken(), 500, problemType{}, 0},
+		{"send incomplete", "POST", "/data-sets/send", withXML(withMarker, ""), &fakeERiC{}, 400, problemType{}, 0},
+		{"send no certificate", "POST", "/data-sets/send", withXML(withMarker, `,"pin":"1"`), &fakeERiC{}, 400, problemType{}, 0},
+		{"send no Testmerker", "POST", "/data-sets/send", withXML(withoutMarker, `,"certificate":"cGZ4","pin":"1"`), &fakeERiC{}, 400, errNoTestmerker, 0},
+		{"send live with Testmerker", "POST", "/data-sets/send", withXML(withMarker, `,"certificate":"cGZ4","pin":"1","live":true`), &fakeERiC{}, 400, errLiveTestmerker, 0},
+		{"send ERiC fails", "POST", "/data-sets/send", withXML(withMarker, `,"certificate":"cGZ4","pin":"1"`), broken(), 500, problemType{}, 0},
+		{"print incomplete", "POST", "/data-sets/print", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"print ERiC fails", "POST", "/data-sets/print", withXML(withMarker, ""), broken(), 500, problemType{}, 0},
+		{"print no PDF", "POST", "/data-sets/print", withXML(withMarker, ""), &fakeERiC{}, 500, problemType{}, 0},
 
 		{"version ERiC fails", "GET", "/version", "", broken(), 500, problemType{}, 0},
 		{"version garbage", "GET", "/version", "", garbage("Version"), 500, problemType{}, 0},
 
-		{"check incomplete", "POST", "/check", `{}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"check unknown kind", "POST", "/check", `{"kind":"vat","value":"x"}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"check without common data", "POST", "/check", `{"kind":"iban","value":"x"}`, &fakeERiC{err: &eric.Error{Code: codeCommonDataMissing, Message: "fehlt"}}, 500, problemType{}, codeCommonDataMissing},
+		{"check incomplete", "POST", "/identifiers/check", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"check unknown kind", "POST", "/identifiers/check", `{"kind":"vat","value":"x"}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"check without common data", "POST", "/identifiers/check", `{"kind":"iban","value":"x"}`, &fakeERiC{err: &eric.Error{Code: codeCommonDataMissing, Message: "fehlt"}}, 500, problemType{}, codeCommonDataMissing},
 
-		{"tax number incomplete", "POST", "/tax-numbers", `{}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"tax number rejected", "POST", "/tax-numbers", `{"elster":"1"}`, rejected(), 422, errRejected, 610001034},
-		{"tax number ERiC fails", "POST", "/tax-numbers", `{"elster":"1"}`, broken(), 500, problemType{}, 0},
+		{"tax number incomplete", "POST", "/tax-numbers/convert", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"tax number rejected", "POST", "/tax-numbers/convert", `{"elster":"1"}`, rejected(), 422, errRejected, 610001034},
+		{"tax number ERiC fails", "POST", "/tax-numbers/convert", `{"elster":"1"}`, broken(), 500, problemType{}, 0},
 
-		{"states ERiC fails", "GET", "/tax-offices/states", "", broken(), 500, problemType{}, 0},
-		{"states garbage", "GET", "/tax-offices/states", "", garbage("TaxOfficeStates"), 500, problemType{}, 0},
+		{"states ERiC fails", "GET", "/states", "", broken(), 500, problemType{}, 0},
+		{"states garbage", "GET", "/states", "", garbage("TaxOfficeStates"), 500, problemType{}, 0},
 
-		{"offices incomplete", "GET", "/tax-offices", "", &fakeERiC{}, 400, problemType{}, 0},
-		{"offices rejected", "GET", "/tax-offices?state=99", "", rejected(), 422, errRejected, 610001034},
-		{"offices ERiC fails", "GET", "/tax-offices?state=28", "", broken(), 500, problemType{}, 0},
-		{"offices garbage", "GET", "/tax-offices?state=28", "", garbage("TaxOffices"), 500, problemType{}, 0},
+		{"offices rejected", "GET", "/states/99/tax-offices", "", rejected(), 422, errRejected, 610001034},
+		{"offices ERiC fails", "GET", "/states/28/tax-offices", "", broken(), 500, problemType{}, 0},
+		{"offices garbage", "GET", "/states/28/tax-offices", "", garbage("TaxOffices"), 500, problemType{}, 0},
+		{"test offices ERiC fails", "GET", "/test-tax-offices", "", broken(), 500, problemType{}, 0},
+		{"test offices garbage", "GET", "/test-tax-offices", "", garbage("TestTaxOffices"), 500, problemType{}, 0},
 
 		{"office no data", "GET", "/tax-offices/1096", "", noData(), 404, errNoData, codeNoData},
 		{"office rejected", "GET", "/tax-offices/1", "", rejected(), 422, errRejected, 610001034},
 		{"office ERiC fails", "GET", "/tax-offices/9181", "", broken(), 500, problemType{}, 0},
 		{"office garbage", "GET", "/tax-offices/9181", "", garbage("TaxOffice"), 500, problemType{}, 0},
 
-		{"lists no data", "GET", "/selection-lists/UStVA_2026", "", noData(), 404, errNoData, codeNoData},
-		{"lists unknown data type", "GET", "/selection-lists/Nope_1", "", &fakeERiC{err: &eric.Error{Code: codeUnknownDataType, Message: "unbekannt"}}, 404, errNoData, codeUnknownDataType},
-		{"lists rejected", "GET", "/selection-lists/ESt_2025", "", rejected(), 422, errRejected, 610001034},
-		{"lists ERiC fails", "GET", "/selection-lists/ESt_2025", "", broken(), 500, problemType{}, 0},
-		{"lists garbage", "GET", "/selection-lists/ESt_2025", "", garbage("SelectionLists"), 500, problemType{}, 0},
+		{"lists no data", "GET", "/data-types/UStVA_2026/selection-lists", "", noData(), 404, errNoData, codeNoData},
+		{"lists unknown data type", "GET", "/data-types/Nope_1/selection-lists", "", &fakeERiC{err: &eric.Error{Code: codeUnknownDataType, Message: "unbekannt"}}, 404, errNoData, codeUnknownDataType},
+		{"lists rejected", "GET", "/data-types/ESt_2025/selection-lists", "", rejected(), 422, errRejected, 610001034},
+		{"lists ERiC fails", "GET", "/data-types/ESt_2025/selection-lists", "", broken(), 500, problemType{}, 0},
+		{"lists garbage", "GET", "/data-types/ESt_2025/selection-lists", "", garbage("SelectionLists"), 500, problemType{}, 0},
 
-		{"certificate incomplete", "POST", "/certificate", `{"certificate":"","pin":"1"}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"certificate rejected", "POST", "/certificate", `{"certificate":"cGZ4","pin":"1"}`, rejected(), 422, errRejected, 610001034},
-		{"certificate ERiC fails", "POST", "/certificate", `{"certificate":"cGZ4","pin":"1"}`, broken(), 500, problemType{}, 0},
-		{"certificate garbage", "POST", "/certificate", `{"certificate":"cGZ4","pin":"1"}`, garbage("CertificateDetails"), 500, problemType{}, 0},
+		{"certificate incomplete", "POST", "/certificates/inspect", `{"certificate":"","pin":"1"}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"certificate rejected", "POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`, rejected(), 422, errRejected, 610001034},
+		{"certificate ERiC fails", "POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`, broken(), 500, problemType{}, 0},
+		{"certificate garbage", "POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`, garbage("CertificateDetails"), 500, problemType{}, 0},
 
-		{"decrypt incomplete", "POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":" "}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"decrypt rejected", "POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, rejected(), 422, errRejected, 610001034},
-		{"decrypt ERiC fails", "POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, broken(), 500, problemType{}, 0},
-
-		{"validate incomplete", "POST", "/data-sets/validate", `{}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"validate no TransferHeader", "POST", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":"<Elster/>"}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"validate no dataTypeVersion", "POST", "/data-sets/validate", `{"xml":"` + withMarker + `"}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"validate ERiC fails", "POST", "/data-sets/validate", process(withMarker, ""), broken(), 500, problemType{}, 0},
-		{"send incomplete", "POST", "/data-sets/send", process(withMarker, ""), &fakeERiC{}, 400, problemType{}, 0},
-		{"send no Testmerker", "POST", "/data-sets/send", process(withoutMarker, `,"certificate":"cGZ4","pin":"1"`), &fakeERiC{}, 400, errNoTestmerker, 0},
-		{"send live with Testmerker", "POST", "/data-sets/send", process(withMarker, `,"certificate":"cGZ4","pin":"1","live":true`), &fakeERiC{}, 400, errLiveTestmerker, 0},
-		{"send ERiC fails", "POST", "/data-sets/send", process(withMarker, `,"certificate":"cGZ4","pin":"1"`), broken(), 500, problemType{}, 0},
-		{"print incomplete", "POST", "/data-sets/print", `{}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"print ERiC fails", "POST", "/data-sets/print", process(withMarker, ""), broken(), 500, problemType{}, 0},
-		{"print no PDF", "POST", "/data-sets/print", process(withMarker, ""), &fakeERiC{}, 500, problemType{}, 0},
-		{"identifier incomplete", "POST", "/identifiers/check", `{}`, &fakeERiC{}, 400, problemType{}, 0},
-		{"convert rejected", "POST", "/tax-numbers/convert", `{"elster":"1"}`, rejected(), 422, errRejected, 610001034},
-		{"states garbage", "GET", "/states", "", garbage("TaxOfficeStates"), 500, problemType{}, 0},
-		{"state offices rejected", "GET", "/states/99/tax-offices", "", rejected(), 422, errRejected, 610001034},
-		{"test offices ERiC fails", "GET", "/test-tax-offices", "", broken(), 500, problemType{}, 0},
-		{"data type lists no data", "GET", "/data-types/Nope_1/selection-lists", "", noData(), 404, errNoData, codeNoData},
-		{"inspect rejected", "POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`, rejected(), 422, errRejected, 610001034},
-		{"decrypt data incomplete", "POST", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":" "}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"decrypt incomplete", "POST", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":" "}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"decrypt rejected", "POST", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, rejected(), 422, errRejected, 610001034},
+		{"decrypt ERiC fails", "POST", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, broken(), 500, problemType{}, 0},
 	}
 }
 
@@ -125,7 +110,7 @@ func checkProblem(t *testing.T, w *httptest.ResponseRecorder, status int, typ pr
 	if w.Code != status {
 		t.Fatalf("status %d, want %d: %s", w.Code, status, w.Body)
 	}
-	if ct := w.Header().Get("Content-Type"); ct != "application/json" {
+	if ct := w.Header().Get("Content-Type"); ct != "application/problem+json" {
 		t.Errorf("Content-Type %q", ct)
 	}
 	var got map[string]any
@@ -134,7 +119,7 @@ func checkProblem(t *testing.T, w *httptest.ResponseRecorder, status int, typ pr
 	}
 	want := map[string]any{
 		"type": "about:blank", "title": statusText(status), "status": float64(status),
-		"detail": got["detail"], "error": got["detail"], "requestId": w.Header().Get(requestIDHeader),
+		"detail": got["detail"], "requestId": w.Header().Get(requestIDHeader),
 	}
 	if typ.uri != "" {
 		want["type"], want["title"] = typ.uri, typ.title
@@ -166,7 +151,7 @@ func TestEveryErrorIsAProblem(t *testing.T) {
 }
 
 func TestTooLargeWithoutLengthIsAProblem(t *testing.T) {
-	r := httptest.NewRequest(http.MethodPost, "/process", unsized{strings.NewReader(`{"xml":"` + strings.Repeat("x", 2048) + `"}`)})
+	r := httptest.NewRequest(http.MethodPost, "/data-sets/validate", unsized{strings.NewReader(`{"xml":"` + strings.Repeat("x", 2048) + `"}`)})
 	r.ContentLength = -1
 	checkProblem(t, answer(errorServer(t, &fakeERiC{}), r), 413, problemType{}, 0)
 }
@@ -174,22 +159,14 @@ func TestTooLargeWithoutLengthIsAProblem(t *testing.T) {
 func TestNoTempDirIsAProblem(t *testing.T) {
 	s := errorServer(t, &fakeERiC{})
 	s.TmpDir = filepath.Join(t.TempDir(), "gone")
-	r := httptest.NewRequest(http.MethodPost, "/process", strings.NewReader(`{"dataTypeVersion":"UStVA_2026","xml":"`+withMarker+`","pdf":true}`))
+	r := httptest.NewRequest(http.MethodPost, "/data-sets/validate", strings.NewReader(`{"dataTypeVersion":"UStVA_2026","xml":"`+withMarker+`","pdf":true}`))
 	checkProblem(t, answer(s, r), 500, problemType{}, 0)
 }
 
 func TestCancelledIsAProblemOnEveryOperation(t *testing.T) {
 	ops := []struct{ method, path, body string }{
-		{"POST", "/process", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `"}`},
 		{"GET", "/version", ""},
-		{"POST", "/check", `{"kind":"iban","value":"x"}`},
-		{"POST", "/tax-numbers", `{"elster":"1"}`},
-		{"GET", "/tax-offices/states", ""},
-		{"GET", "/tax-offices?test=true", ""},
 		{"GET", "/tax-offices/9181", ""},
-		{"GET", "/selection-lists/ESt_2025", ""},
-		{"POST", "/certificate", `{"certificate":"cGZ4","pin":"1"}`},
-		{"POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`},
 		{"POST", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `"}`},
 		{"POST", "/data-sets/send", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `","certificate":"cGZ4","pin":"1"}`},
 		{"POST", "/data-sets/print", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `"}`},
@@ -241,7 +218,7 @@ func TestProblemBodyIsTheSpecsError(t *testing.T) {
 // TestNoErrorBypassesTheProblemWriter keeps handlers off the generated error responses, which would answer in the
 // old shape, and off writing statuses of their own.
 func TestNoErrorBypassesTheProblemWriter(t *testing.T) {
-	generated := regexp.MustCompile(`^(Error|\w+[45]\d\d\w*Response|(BadRequest|TooLarge|Rejected|Failed)JSONResponse)$`)
+	generated := regexp.MustCompile(`^(Error|\w+[45]\d\d\w*Response|(BadRequest|TooLarge|Rejected|DataSetRejected|Unauthorized|Failed)\w*Response)$`)
 	files, _ := filepath.Glob("*.go")
 	fset := token.NewFileSet()
 	for _, name := range files {

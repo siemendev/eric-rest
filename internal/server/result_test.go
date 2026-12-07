@@ -12,7 +12,7 @@ import (
 	"github.com/siemendev/eric-rest/api"
 )
 
-const sendBody = `{"dataTypeVersion":"UStVA_2026","xml":"` + withoutMarker + `","send":{"certificate":"Y2VydA==","pin":"123456","live":true}}`
+const sendBody = `{"dataTypeVersion":"UStVA_2026","xml":"` + withoutMarker + `","certificate":"Y2VydA==","pin":"123456","live":true}`
 
 const sentResult = `<?xml version="1.0" encoding="UTF-8"?>
 <EricBearbeiteVorgang xmlns="http://www.elster.de/EricXML/1.2/EricBearbeiteVorgang">
@@ -147,20 +147,21 @@ const rejectedAnswer = `<?xml version="1.0" encoding="UTF-8"?>
 
 func ptr[T any](v T) *T { return &v }
 
-func process(t *testing.T, f *fakeERiC, body string) (api.ProcessResult, string) {
+// ran posts body to path and reads the answer, passed or rejected, as a DataSetResult.
+func ran(t *testing.T, f *fakeERiC, path, body string, want int) (api.DataSetResult, string) {
 	t.Helper()
 	var log bytes.Buffer
 	s := newServer(t, f)
 	s.Log = slog.New(slog.NewTextHandler(&log, nil))
-	status, _, out := request(t, s, http.MethodPost, "/process", strings.NewReader(body))
-	if status != http.StatusOK {
+	status, _, out := request(t, s, http.MethodPost, path, strings.NewReader(body))
+	if status != want {
 		t.Fatalf("status %d, %v", status, out)
 	}
 	raw, err := json.Marshal(out)
 	if err != nil {
 		t.Fatal(err)
 	}
-	var res api.ProcessResult
+	var res api.DataSetResult
 	if err := json.Unmarshal(raw, &res); err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +178,7 @@ func same(t *testing.T, name string, got, want any) {
 }
 
 func TestSendShowsTicketAndServerAnswer(t *testing.T) {
-	res, log := process(t, &fakeERiC{result: sentResult, server: acceptedAnswer}, sendBody)
+	res, log := ran(t, &fakeERiC{result: sentResult, server: acceptedAnswer}, "/data-sets/send", sendBody, http.StatusOK)
 	same(t, "ticket", res.Ticket, ptr("eh18036z6wkeow6h785tf2taqgfgt8pz"))
 	same(t, "teleNumbers", res.TeleNumbers, &[]string{"NK9"})
 	same(t, "server", res.Server, &api.ServerAnswer{
@@ -199,9 +200,9 @@ func TestSendShowsTicketAndServerAnswer(t *testing.T) {
 }
 
 func TestValidationFindingsAreListed(t *testing.T) {
-	res, _ := process(t, &fakeERiC{code: 610001002, result: findingsResult}, `{"dataTypeVersion":"UStVA_2026","xml":"`+withoutMarker+`"}`)
-	if res.Ok || res.Code != 610001002 {
-		t.Fatalf("ok %v code %d", res.Ok, res.Code)
+	res, _ := ran(t, &fakeERiC{code: 610001002, result: findingsResult}, "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":"`+withoutMarker+`"}`, http.StatusUnprocessableEntity)
+	if res.Code != 610001002 {
+		t.Fatalf("code %d", res.Code)
 	}
 	same(t, "findings", res.Findings, &[]api.Finding{
 		{
@@ -240,10 +241,7 @@ func TestValidationFindingsAreListed(t *testing.T) {
 }
 
 func TestServerRejectionKeepsTicketAndCodes(t *testing.T) {
-	res, _ := process(t, &fakeERiC{code: 610101292, server: rejectedAnswer}, sendBody)
-	if res.Ok {
-		t.Fatal("ok")
-	}
+	res, _ := ran(t, &fakeERiC{code: 610101292, server: rejectedAnswer}, "/data-sets/send", sendBody, http.StatusUnprocessableEntity)
 	same(t, "ticket", res.Ticket, ptr("et1227bo7pqisu04oysdw31e9waeov1f"))
 	same(t, "server", res.Server, &api.ServerAnswer{
 		Code:     ptr("0"),
@@ -266,7 +264,7 @@ func TestUnreadableXMLIsPassedOnAndLogged(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			res, log := process(t, &fakeERiC{result: c.result, server: c.server}, sendBody)
+			res, log := ran(t, &fakeERiC{result: c.result, server: c.server}, "/data-sets/send", sendBody, http.StatusOK)
 			if res.Result == nil || *res.Result != c.result {
 				t.Errorf("result %v", res.Result)
 			}

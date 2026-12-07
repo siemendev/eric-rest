@@ -56,7 +56,7 @@ func TestTokens(t *testing.T) {
 		}
 		if c.status == 401 {
 			var body map[string]any
-			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body["error"] == "" {
+			if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body["detail"] == "" {
 				t.Errorf("%s: body %s", c.name, w.Body)
 			}
 		}
@@ -66,12 +66,12 @@ func TestTokens(t *testing.T) {
 func TestTokensGuardEveryEndpointButHealthz(t *testing.T) {
 	s, _ := logged(&fakeERiC{}, slog.LevelInfo)
 	s.Tokens = []string{tokenA}
-	for _, target := range []string{"/version", "/tax-offices/states", "/no-such-endpoint", "/healthz/", "//healthz"} {
+	for _, target := range []string{"/version", "/states", "/no-such-endpoint", "/healthz/", "//healthz"} {
 		if w := serve(s, httptest.NewRequest(http.MethodGet, target, nil)); w.Code != 401 {
 			t.Errorf("GET %s: %d", target, w.Code)
 		}
 	}
-	for _, target := range []string{"/process", "/healthz"} {
+	for _, target := range []string{"/data-sets/validate", "/healthz"} {
 		if w := serve(s, httptest.NewRequest(http.MethodPost, target, strings.NewReader("{}"))); w.Code != 401 {
 			t.Errorf("POST %s: %d", target, w.Code)
 		}

@@ -1,5 +1,5 @@
 ---
-status: deprecated
+status: removed
 area: api
 ---
 # The 1.0 routes are gone; `/data-sets/*` answers a rejected data set with `422`
@@ -38,5 +38,8 @@ the send fields sit at the top level instead of in a `send` object, and a data s
          "findings": […], …}
 
 **What to do:** move each call to its successor; for the data set routes, treat `422` as "rejected" instead of
-reading `ok`. Every successor exists since 1.x, and every 1.0 route answers with a `Link` header naming it, so you
-can switch before you upgrade.
+reading `ok`. Every successor exists since 1.x, where every 1.0 route answers with a `Link` header naming it, so
+you can switch before you upgrade.
+
+The removed routes answer `404`, except `GET /tax-offices/states`: it now reaches `GET /tax-offices/{number}` and
+looks up a tax office numbered `states`.

@@ -58,8 +58,8 @@ func TestRequestIDIsEchoedOrGenerated(t *testing.T) {
 }
 
 func TestAccessLog(t *testing.T) {
-	s, out := logged(&fakeERiC{out: map[string]string{"TaxOffices": `<r/>`}}, slog.LevelInfo)
-	r := httptest.NewRequest(http.MethodGet, "/tax-offices?state=28", nil)
+	s, out := logged(&fakeERiC{out: map[string]string{"SelectionLists": `<r/>`}}, slog.LevelInfo)
+	r := httptest.NewRequest(http.MethodGet, "/data-types/ESt_2025/selection-lists?field=0104110", nil)
 	r.Header.Set("X-Request-ID", "req-1")
 	r.Header.Set("Authorization", "Bearer secret")
 	w := serve(s, r)
@@ -70,7 +70,7 @@ func TestAccessLog(t *testing.T) {
 		t.Fatalf("want one record, /healthz stays below info: %s", out)
 	}
 	rec := got[0]
-	want := map[string]any{"msg": "request", "method": "GET", "path": "/tax-offices", "query": "state=28", "status": 200.0, "bytes": float64(w.Body.Len()), "requestId": "req-1"}
+	want := map[string]any{"msg": "request", "method": "GET", "path": "/data-types/ESt_2025/selection-lists", "query": "field=0104110", "status": 200.0, "bytes": float64(w.Body.Len()), "requestId": "req-1"}
 	for k, v := range want {
 		if rec[k] != v {
 			t.Errorf("%s = %v, want %v", k, rec[k], v)

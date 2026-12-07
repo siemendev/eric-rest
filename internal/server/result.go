@@ -54,7 +54,7 @@ type serverAnswer struct {
 }
 
 // readResult puts ERiC's result XML into out's JSON fields.
-func readResult(out *api.ProcessResult, data string) error {
+func readResult(out *api.DataSetResult, data string) error {
 	var doc ericResult
 	if err := xml.Unmarshal([]byte(data), &doc); err != nil {
 		return err
@@ -107,7 +107,7 @@ func readResult(out *api.ProcessResult, data string) error {
 }
 
 // readServerResponse puts the server's answer into out's JSON fields.
-func readServerResponse(out *api.ProcessResult, data string) error {
+func readServerResponse(out *api.DataSetResult, data string) error {
 	var doc serverAnswer
 	if err := xml.Unmarshal([]byte(data), &doc); err != nil {
 		return err

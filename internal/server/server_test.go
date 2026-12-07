@@ -120,41 +120,8 @@ func request(t *testing.T, s *Server, method, path string, body io.Reader) (int,
 
 func post(t *testing.T, f *fakeERiC, body string) (int, map[string]any) {
 	t.Helper()
-	status, _, out := request(t, newServer(t, f), http.MethodPost, "/process", strings.NewReader(body))
+	status, _, out := request(t, newServer(t, f), http.MethodPost, "/data-sets/validate", strings.NewReader(body))
 	return status, out
-}
-
-func TestValidateOnly(t *testing.T) {
-	f := &fakeERiC{}
-	status, out := post(t, f, `{"dataTypeVersion":"UStVA_2026","xml":"`+strings.ReplaceAll(withoutMarker, `"`, `\"`)+`"}`)
-	if status != 200 || out["ok"] != true || f.got.Send || f.cert != nil {
-		t.Fatalf("status %d out %v req %+v", status, out, f.got)
-	}
-}
-
-func TestSendNeedsTestMarkerUnlessLive(t *testing.T) {
-	cases := []struct {
-		name, xml, live string
-		want            int
-	}{
-		{"test send", withMarker, "false", 200},
-		{"real send without live", withoutMarker, "false", 400},
-		{"real send with live", withoutMarker, "true", 200},
-		{"live with test marker", withMarker, "true", 400},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			f := &fakeERiC{}
-			body := `{"dataTypeVersion":"UStVA_2026","xml":"` + c.xml + `","send":{"certificate":"cGZ4","pin":"123456","live":` + c.live + `}}`
-			status, out := post(t, f, body)
-			if status != c.want {
-				t.Fatalf("status %d, want %d: %v", status, c.want, out)
-			}
-			if status == 200 && (!f.got.Send || string(f.cert.PKCS12) != "pfx" || f.cert.PIN != "123456") {
-				t.Fatalf("request %+v cert %+v", f.got, f.cert)
-			}
-		})
-	}
 }
 
 func TestSpecIsServedWithTheServiceVersion(t *testing.T) {
@@ -219,28 +186,27 @@ func TestBadRequestsSayWhyWithoutQuotingTheBody(t *testing.T) {
 		status                   int
 		want                     string
 	}{
-		{"empty body", "POST", "/process", ``, 400, "the request body is empty"},
-		{"syntax", "POST", "/process", `{"xml": SECRET}`, 400, "syntax error at byte 9"},
-		{"truncated", "POST", "/process", `{"xml": "SECRET`, 400, "ends in the middle"},
-		{"not an object", "POST", "/check", `["SECRET"]`, 400, "must be a JSON object"},
-		{"wrong type", "POST", "/process", `{"dataTypeVersion":"x","xml":"<a/>","send":{"certificate":"cGZ4","pin":"1","live":"SECRET"}}`, 400, "send.live must be a boolean, not a string"},
-		{"number for string", "POST", "/certificate", `{"certificate":"cGZ4","pin":123456789}`, 400, "pin must be a string, not a number"},
-		{"bad base64", "POST", "/certificate", `{"certificate":"SECRET!!","pin":"1"}`, 400, "not valid base64 (illegal data at byte 6)"},
-		{"bad query parameter", "GET", "/tax-offices?test=SECRET", ``, 400, "parameter test has an invalid format"},
+		{"empty body", "POST", "/data-sets/validate", ``, 400, "the request body is empty"},
+		{"syntax", "POST", "/data-sets/validate", `{"xml": SECRET}`, 400, "syntax error at byte 9"},
+		{"truncated", "POST", "/data-sets/validate", `{"xml": "SECRET`, 400, "ends in the middle"},
+		{"not an object", "POST", "/identifiers/check", `["SECRET"]`, 400, "must be a JSON object"},
+		{"wrong type", "POST", "/data-sets/send", `{"dataTypeVersion":"x","xml":"<a/>","certificate":"cGZ4","pin":"1","live":"SECRET"}`, 400, "live must be a boolean, not a string"},
+		{"number for string", "POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":123456789}`, 400, "pin must be a string, not a number"},
+		{"bad base64", "POST", "/certificates/inspect", `{"certificate":"SECRET!!","pin":"1"}`, 400, "not valid base64 (illegal data at byte 6)"},
 		{"unknown endpoint", "GET", "/SECRET", ``, 404, "no such endpoint"},
-		{"wrong method", "DELETE", "/process", ``, 405, "this endpoint accepts POST only"},
+		{"wrong method", "DELETE", "/data-sets/validate", ``, 405, "this endpoint accepts POST only"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			status, header, out := request(t, newServer(t, &fakeERiC{}), c.method, c.path, strings.NewReader(c.body))
-			msg, _ := out["error"].(string)
+			msg, _ := out["detail"].(string)
 			if status != c.status || !strings.Contains(msg, c.want) {
-				t.Fatalf("status %d, error %q; want %d, %q", status, msg, c.status, c.want)
+				t.Fatalf("status %d, detail %q; want %d, %q", status, msg, c.status, c.want)
 			}
 			if strings.Contains(msg, "SECRET") {
-				t.Fatalf("error quotes the request: %q", msg)
+				t.Fatalf("detail quotes the request: %q", msg)
 			}
-			if ct := header.Get("Content-Type"); ct != "application/json" {
+			if ct := header.Get("Content-Type"); ct != "application/problem+json" {
 				t.Fatalf("Content-Type %q", ct)
 			}
 		})
@@ -266,11 +232,11 @@ func TestBodyOverTheLimitIs413(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := newServer(t, &fakeERiC{})
 			s.MaxBody = 1 << 10
-			status, header, out := request(t, s, http.MethodPost, "/process", r)
-			if status != http.StatusRequestEntityTooLarge || out["error"] != "the request body is larger than the limit of 1 KB" {
+			status, header, out := request(t, s, http.MethodPost, "/data-sets/validate", r)
+			if status != http.StatusRequestEntityTooLarge || out["detail"] != "the request body is larger than the limit of 1 KB" {
 				t.Fatalf("status %d, %v", status, out)
 			}
-			if header.Get("Content-Type") != "application/json" {
+			if header.Get("Content-Type") != "application/problem+json" {
 				t.Fatalf("Content-Type %q", header.Get("Content-Type"))
 			}
 		})
@@ -318,22 +284,23 @@ func TestPDFThatCannotBeReadIsReported(t *testing.T) {
 	cases := []struct {
 		name      string
 		f         *fakeERiC
+		status    int
 		pdf, hint bool
 	}{
-		{"printed", &fakeERiC{pdf: []byte("%PDF-1.7")}, true, false},
-		{"not printed", &fakeERiC{}, false, true},
-		{"empty", &fakeERiC{pdf: []byte{}}, false, true},
-		{"not printed after a failed validation", &fakeERiC{code: 610301200}, false, false},
+		{"printed", &fakeERiC{pdf: []byte("%PDF-1.7")}, http.StatusOK, true, false},
+		{"not printed", &fakeERiC{}, http.StatusOK, false, true},
+		{"empty", &fakeERiC{pdf: []byte{}}, http.StatusOK, false, true},
+		{"not printed after a failed validation", &fakeERiC{code: 610301200}, http.StatusUnprocessableEntity, false, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			var log bytes.Buffer
 			s := newServer(t, c.f)
 			s.Log = slog.New(slog.NewTextHandler(&log, nil))
-			status, _, out := request(t, s, http.MethodPost, "/process", strings.NewReader(body))
+			status, _, out := request(t, s, http.MethodPost, "/data-sets/validate", strings.NewReader(body))
 			_, hasPDF := out["pdf"]
 			_, hasHint := out["pdfError"]
-			if status != http.StatusOK || hasPDF != c.pdf || hasHint != c.hint {
+			if status != c.status || hasPDF != c.pdf || hasHint != c.hint {
 				t.Fatalf("status %d, %v", status, out)
 			}
 			if logged := strings.Contains(log.String(), "level=ERROR msg=pdf"); logged != c.hint {
@@ -349,8 +316,8 @@ func TestCancelledRequestSendsNothing(t *testing.T) {
 	s := &Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewJSONHandler(&log, nil))}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `","send":{"certificate":"cGZ4","pin":"123456"}}`
-	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/process", strings.NewReader(body))
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `","certificate":"cGZ4","pin":"123456"}`
+	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/data-sets/send", strings.NewReader(body))
 	r.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
 	s.Handler().ServeHTTP(w, r)
@@ -385,7 +352,7 @@ func TestSpecIsServedAsJSON(t *testing.T) {
 	if err := json.NewDecoder(resp.Body).Decode(&spec); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.HasPrefix(spec.OpenAPI, "3.") || spec.Info.Version != "v1.4.2" || spec.Paths["/process"]["post"].OperationID != "process" || spec.Paths["/openapi.json"]["get"].OperationID != "specJSON" {
+	if !strings.HasPrefix(spec.OpenAPI, "3.") || spec.Info.Version != "v1.4.2" || spec.Paths["/data-sets/validate"]["post"].OperationID != "validateDataSet" || spec.Paths["/openapi.json"]["get"].OperationID != "specJSON" {
 		t.Fatalf("%+v", spec)
 	}
 }

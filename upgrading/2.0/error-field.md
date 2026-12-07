@@ -1,5 +1,5 @@
 ---
-status: deprecated
+status: removed
 area: api
 ---
 # Error answers drop `error` and are `application/problem+json`

@@ -34,22 +34,23 @@ func TestMetrics(t *testing.T) {
 	send(http.MethodGet, "/tax-offices/9198", "")
 	send(http.MethodGet, "/tax-offices/2801", "")
 	send(http.MethodGet, "/no/such/thing", "")
-	send(http.MethodPost, "/process", `{"dataTypeVersion":"UStVA_2025","xml":"`+strings.ReplaceAll(withMarker, `"`, `\"`)+`"}`)
+	send(http.MethodPost, "/data-sets/validate", `{"dataTypeVersion":"UStVA_2025","xml":"`+strings.ReplaceAll(withMarker, `"`, `\"`)+`"}`)
 	f.code = 0
-	send(http.MethodPost, "/process", `{"dataTypeVersion":"UStVA_2025","xml":"`+strings.ReplaceAll(withMarker, `"`, `\"`)+`"}`)
+	send(http.MethodPost, "/data-sets/validate", `{"dataTypeVersion":"UStVA_2025","xml":"`+strings.ReplaceAll(withMarker, `"`, `\"`)+`"}`)
 
 	out := scrape(t, h)
 	for _, want := range []string{
 		`eric_rest_http_requests_total{method="GET",route="/tax-offices/{number}",status="200"} 2`,
 		`eric_rest_http_requests_total{method="GET",route="unmatched",status="404"} 1`,
-		`eric_rest_http_requests_total{method="POST",route="/process",status="200"} 2`,
+		`eric_rest_http_requests_total{method="POST",route="/data-sets/validate",status="422"} 1`,
+		`eric_rest_http_requests_total{method="POST",route="/data-sets/validate",status="200"} 1`,
 		`eric_rest_http_request_duration_seconds_count{method="GET",route="/tax-offices/{number}"} 2`,
 		`eric_rest_eric_calls_total{operation="tax_office",result="ok"} 2`,
 		`eric_rest_eric_calls_total{operation="process",result="rejected"} 1`,
 		`eric_rest_eric_calls_total{operation="process",result="ok"} 1`,
 		`eric_rest_eric_call_duration_seconds_count{operation="process"} 2`,
-		`eric_rest_eric_process_results_total{code="0"} 1`,
-		`eric_rest_eric_process_results_total{code="610301200"} 1`,
+		`eric_rest_data_set_results_total{code="0"} 1`,
+		`eric_rest_data_set_results_total{code="610301200"} 1`,
 		"go_goroutines ",
 	} {
 		if !strings.Contains(out, want) {

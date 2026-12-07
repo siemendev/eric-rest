@@ -17,16 +17,12 @@
 //	--tls-key            ERIC_TLS_KEY            its PEM private key (unset)
 //	--tls-client-ca      ERIC_TLS_CLIENT_CA      PEM bundle of the CAs client certificates must come from (unset)
 //
-// ERIC_REST_LISTEN, the old name of ERIC_LISTEN, still works but is deprecated and goes away in 2.0; when both are
-// set, ERIC_LISTEN wins.
-//
 // With tokens, every request except GET /healthz needs one as Authorization: Bearer; with a client CA, a client
 // certificate it signed. Both together need both. The TLS certificate is read again when its files change. Without
 // tokens and client CA anyone who reaches the service can use it, and it warns about that at start-up.
 package main
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -77,13 +73,6 @@ func ericPackage(libDir string) string {
 	return strings.TrimSpace(string(b))
 }
 
-// listenAddr is ERIC_LISTEN, else the deprecated ERIC_REST_LISTEN, else :8080. deprecated tells whether
-// ERIC_REST_LISTEN is set.
-func listenAddr() (addr string, deprecated bool) {
-	old := env("ERIC_REST_LISTEN", "")
-	return env("ERIC_LISTEN", cmp.Or(old, ":8080")), old != ""
-}
-
 func parseServiceLevel(s string) (slog.Level, error) {
 	var l slog.Level
 	err := l.UnmarshalText([]byte(s))
@@ -102,8 +91,7 @@ func parseLevel(s string) (slog.Level, error) {
 func main() {
 	fs := flag.NewFlagSet("eric-rest", flag.ExitOnError)
 	id := fs.String("manufacturer-id", env("ERIC_MANUFACTURER_ID", ""), "your ELSTER manufacturer ID (Hersteller-ID), env ERIC_MANUFACTURER_ID")
-	defaultListen, deprecatedListen := listenAddr()
-	listen := fs.String("listen", defaultListen, "listen address, env ERIC_LISTEN")
+	listen := fs.String("listen", env("ERIC_LISTEN", ":8080"), "listen address, env ERIC_LISTEN")
 	libDir := fs.String("lib-dir", env("ERIC_LIB_DIR", defaultLibDir()), "directory with libericapi.so and plugins/, env ERIC_LIB_DIR")
 	logLevel := fs.String("log-level", env("ERIC_LOG_LEVEL", "info"), "lowest level of ERiC's log (trace, debug, info, warn, error), env ERIC_LOG_LEVEL")
 	serviceLogLevel := fs.String("service-log-level", env("ERIC_SERVICE_LOG_LEVEL", "info"), "lowest level of the service's own log (debug, info, warn, error), env ERIC_SERVICE_LOG_LEVEL")
@@ -129,9 +117,6 @@ func main() {
 		os.Exit(2)
 	}
 	log = slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: serviceLevel})).With("logger", "eric-rest")
-	if deprecatedListen {
-		log.Warn("ERIC_REST_LISTEN is deprecated and goes away in 2.0; use ERIC_LISTEN, which wins when both are set")
-	}
 	if !manufacturerID.MatchString(*id) {
 		log.Error("a manufacturer ID (Hersteller-ID, five digits) is required: --manufacturer-id or ERIC_MANUFACTURER_ID")
 		os.Exit(2)

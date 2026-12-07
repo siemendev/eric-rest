@@ -35,10 +35,10 @@ func (e instrumented) Process(ctx context.Context, req eric.Request, cert *eric.
 		e.observe("process", start, err)
 	case res.Code != 0:
 		e.m.Call("process", metrics.ResultRejected, time.Since(start))
-		e.m.ProcessResult(res.Code)
+		e.m.DataSetResult(res.Code)
 	default:
 		e.m.Call("process", metrics.ResultOK, time.Since(start))
-		e.m.ProcessResult(0)
+		e.m.DataSetResult(0)
 	}
 	return res, err
 }

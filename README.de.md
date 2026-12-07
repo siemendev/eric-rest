@@ -93,9 +93,6 @@ Jede Option ist ein Flag oder eine Umgebungsvariable; das Flag gewinnt.
 | `--tls-key`           | `ERIC_TLS_KEY`           | nicht gesetzt; sein privater PEM-Schlüssel  |
 | `--tls-client-ca`     | `ERIC_TLS_CLIENT_CA`     | nicht gesetzt; PEM-Bündel der Client-CAs    |
 
-`ERIC_REST_LISTEN`, der alte Name von `ERIC_LISTEN`, funktioniert weiter, ist aber veraltet: eric-rest warnt beim
-Start, und der Name fällt mit 2.0 weg. Sind beide gesetzt, gewinnt `ERIC_LISTEN`.
-
 `--max-body` ist der größte Anfrage-Body, den eric-rest annimmt, in Bytes oder mit `KB`, `MB` oder `GB`
 (Zweierpotenzen); ein größerer wird mit `413` beantwortet. Das XML reist JSON-escaped und das Zertifikat
 base64-kodiert, ein Body ist also deutlich größer als der Datensatz; für sehr große E-Bilanz- oder KSt-Datensätze
@@ -157,8 +154,8 @@ ausgeliefert, und als JSON unter `GET /openapi.json`. `GET /healthz` antwortet m
 `eric_rest_http_request_duration_seconds` nach Route (dem Muster des Endpunkts, etwa `/tax-offices/{number}`),
 Methode und Status; `eric_rest_eric_calls_total` und `eric_rest_eric_call_duration_seconds` nach ERiC-Funktion, mit
 dem Ergebnis `ok`, `rejected` (ERiC gab einen Fehlercode zurück), `failed` oder `cancelled`;
-`eric_rest_eric_process_results_total` nach dem Rückgabecode von `/process` (`0` ist Erfolg); und die Warteschlange
-von ERiC, das einen Aufruf nach dem anderen abarbeitet: `eric_rest_eric_queue_waiting`,
+`eric_rest_data_set_results_total` nach dem Rückgabecode von ERiC für die Datensätze der `/data-sets`-Routen (`0`
+ist Erfolg); und die Warteschlange von ERiC, das einen Aufruf nach dem anderen abarbeitet: `eric_rest_eric_queue_waiting`,
 `eric_rest_eric_queue_running` und `eric_rest_eric_queue_wait_seconds`. Die Laufzeit- und Prozessmetriken von Go
 kommen mit.
 
@@ -199,8 +196,8 @@ Nutzdaten-Wurzelelements, so wie die Datenartversionmatrix von ERiC sie benennt.
 Verfahren ab außer E-Bilanz (ihre Taxonomie steht nicht im XML), `IBANMeldung` und den Meldungen von `ElsterLohn2`;
 die Jahreserklärungen ab dem Jahr, in dem sie auf die neue Nutzdatenstruktur umgestellt wurden (2019 bis 2021, je
 nach Erklärung); UStVA und LStA ab 2021; und `KapEStInvStG` ab 2022. Ein Datensatz, den eric-rest nicht benennen
-kann, braucht `dataTypeVersion`; ohne ist die Antwort `400`. Auf den `/data-sets`-Routen ist ein `dataTypeVersion`,
-das dem Datensatz widerspricht, ebenfalls ein `400`; das veraltete `/process` reicht es wie bisher an ERiC weiter.
+kann, braucht `dataTypeVersion`; ohne ist die Antwort `400`. Ein `dataTypeVersion`, das dem Datensatz
+widerspricht, ist ebenfalls ein `400`.
 
 Dazu die Hilfsfunktionen von ERiC, beantwortet als JSON:
 
@@ -236,27 +233,6 @@ begonnen hat, läuft zu Ende.
 Ohne [API-Tokens oder Client-Zertifikate](#absichern) kann jeder, der eric-rest erreicht, Datensätze unter der
 Hersteller-ID des Betreibers senden.
 
-### Veraltete Routen
-
-Die Routen aus 1.0 funktionieren bis 2.0 weiter und antworten wie bisher. Jede Antwort trägt
-`Deprecation: @1796601600` (das Datum, seit dem sie veraltet sind) und einen `Link`-Header mit
-`rel="successor-version"`, der die neue Route nennt.
-
-| Veraltet                                 | Stattdessen                                                                         |
-|------------------------------------------|-------------------------------------------------------------------------------------|
-| `POST /process`                          | `POST /data-sets/validate`, oder `POST /data-sets/send` mit den `send`-Feldern oben |
-| `POST /check`                            | `POST /identifiers/check`                                                           |
-| `POST /tax-numbers`                      | `POST /tax-numbers/convert`                                                         |
-| `GET /tax-offices/states`                | `GET /states`                                                                       |
-| `GET /tax-offices?state=28`              | `GET /states/28/tax-offices`                                                        |
-| `GET /tax-offices?test=true`             | `GET /test-tax-offices`                                                             |
-| `GET /selection-lists/{dataTypeVersion}` | `GET /data-types/{dataTypeVersion}/selection-lists`                                 |
-| `POST /certificate`                      | `POST /certificates/inspect`                                                        |
-| `POST /decrypt`                          | `POST /data-retrieval/decrypt`                                                      |
-
-`/process` antwortet `200`, egal was ERiC sagt, mit `ok: false`, wenn es den Datensatz abgelehnt hat, wo die
-`/data-sets`-Routen `422` antworten. `dataTypeVersion` ist auch bei `/process` optional.
-
 ### Fehler
 
 Jede Fehlerantwort ist ein JSON-Objekt mit den Feldern aus [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)
@@ -269,13 +245,11 @@ Jede Fehlerantwort ist ein JSON-Objekt mit den Feldern aus [RFC 9457](https://ww
   "status": 422,
   "detail": "Ungültige Steuernummer.",
   "requestId": "3W4WGIZ4JOONEPD245TX5YCNL5",
-  "error": "Ungültige Steuernummer.",
   "code": 610001034
 }
 ```
 
-Der Content-Type bleibt `application/json`. `error` wiederholt `detail` für ältere Clients; es ist veraltet und
-fällt mit 2.0 weg. Einfache HTTP-Fehler (eine fehlerhafte Anfrage, ein unbekannter Endpunkt, ein Body über dem
+Der Content-Type ist `application/problem+json`. Einfache HTTP-Fehler (eine fehlerhafte Anfrage, ein unbekannter Endpunkt, ein Body über dem
 Limit, ein Fehler des Dienstes selbst) haben den `type` `about:blank` und den HTTP-Statustext als `title`. Die
 übrigen `type`-Werte verweisen auf die [englische README](README.md#errors):
 
@@ -284,10 +258,9 @@ Limit, ein Fehler des Dienstes selbst) haben den `type` `about:blank` und den HT
   `result` und, nach einem abgelehnten Versand, `ticket`, `server` und `serverResponse`. Ein solcher Datensatz ist
   rausgegangen: das Ticket aufheben und den Datensatz korrigieren, bevor er erneut gesendet wird.
 - `error-no-data`, `404`: ERiC hat keine Daten zum angefragten Finanzamt oder zu den Auswahllisten der Datenart.
-- `error-testmerker-missing`, `400`: Der zu sendende Datensatz hat keinen Testmerker, aber `live` (`send.live` bei
-  `/process`) ist nicht gesetzt; setzen, um eine echte Erklärung abzugeben.
-- `error-testmerker-present`, `400`: `live` (`send.live` bei `/process`) ist gesetzt, aber der Datensatz hat noch
-  einen Testmerker.
+- `error-testmerker-missing`, `400`: Der zu sendende Datensatz hat keinen Testmerker, aber `live` ist nicht gesetzt;
+  setzen, um eine echte Erklärung abzugeben.
+- `error-testmerker-present`, `400`: `live` ist gesetzt, aber der Datensatz hat noch einen Testmerker.
 
 ## Pakete
 
