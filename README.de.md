@@ -17,7 +17,8 @@ Steuerverwaltung und prüft es gegen einen festen SHA-256.
 
 - Zustandslos. Das Zertifikat und seine PIN kommen mit jeder Sendeanfrage; nichts wird gespeichert.
 - Von Haus aus sicher. Ein Datensatz ohne `Testmerker` (eine echte Erklärung) wird nur mit `live: true` gesendet.
-- Deine Hersteller-ID wird einmal am Dienst gesetzt und in jeden Datensatz geschrieben.
+- Deine Hersteller-ID wird einmal am Dienst gesetzt und in jeden Datensatz geschrieben: in den TransferHeader und
+  bei Umsatzsteuer- und Lohnsteuer-Voranmeldungen in die Kz09.
 
 Die Projektseite: <https://siemendev.github.io/eric-rest/de/>. Die API-Referenz dort ist englisch.
 
