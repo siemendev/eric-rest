@@ -370,8 +370,8 @@ func TestSend(t *testing.T) {
 	if got["ticket"] == nil || got["serverResponse"] == nil {
 		t.Errorf("no ticket or server response: %s", r.body)
 	}
-	if tele, _ := got["teleNumbers"].([]any); len(tele) != 1 {
-		t.Errorf("teleNumbers %v", got["teleNumbers"])
+	if server, _ := got["server"].(map[string]any); server["code"] != "0" {
+		t.Errorf("server %v", got["server"])
 	}
 	if !strings.Contains(fmt.Sprint(got["serverResponse"]), "<HerstellerID>"+manufacturerID+"</HerstellerID>") {
 		t.Errorf("the server did not see manufacturer ID %s", manufacturerID)
