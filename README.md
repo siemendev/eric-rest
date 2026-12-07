@@ -15,7 +15,8 @@ checks it against a pinned SHA-256.
 
 - Stateless. The certificate and its PIN come with each send request; nothing is stored.
 - Safe by default. A data set without a `Testmerker` (a real return) is only sent with `live: true`.
-- Your manufacturer ID (Hersteller-ID) is set once on the service and written into every data set.
+- Your manufacturer ID (Hersteller-ID) is set once on the service and written into every data set: into the
+  TransferHeader and, for VAT and wage tax pre-returns, into Kz09.
 
 The project page with the API reference: <https://siemendev.github.io/eric-rest/>.
 

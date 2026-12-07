@@ -5,7 +5,8 @@ info:
   description: |
     Validates, prints and sends ELSTER data sets through ERiC. Stateless: the caller sends the data set and, for a
     send, the software certificate with its PIN; nothing is stored. The operator's manufacturer ID (Hersteller-ID)
-    goes into every data set's TransferHeader, replacing any the caller sent.
+    goes into every data set's TransferHeader, replacing any the caller sent, and at the start of Kz09 of VAT
+    and wage tax pre-returns.
 
     Around that, ERiC's helpers: formal checks of tax numbers, tax IDs and bank details, tax number conversion, the
     tax office directory, a data type's selection lists, a certificate's properties and decrypting data fetched
@@ -713,8 +714,9 @@ components:
         xml:
           type: string
           description: |
-            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-            the service sets its own.
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+            writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+            replacing any the caller sent and keeping adviser details after a `*` in Kz09.
         pdf:
           type: boolean
           default: false
@@ -739,8 +741,9 @@ components:
         xml:
           type: string
           description: |
-            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-            the service sets its own.
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+            writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+            replacing any the caller sent and keeping adviser details after a `*` in Kz09.
         pdf:
           type: boolean
           default: false
@@ -754,8 +757,9 @@ components:
         xml:
           type: string
           description: |
-            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-            the service sets its own.
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+            writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+            replacing any the caller sent and keeping adviser details after a `*` in Kz09.
     SendRequest:
       type: object
       required: [xml, certificate, pin]
@@ -765,8 +769,9 @@ components:
         xml:
           type: string
           description: |
-            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-            the service sets its own.
+            The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+            writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+            replacing any the caller sent and keeping adviser details after a `*` in Kz09.
         pdf:
           type: boolean
           default: false

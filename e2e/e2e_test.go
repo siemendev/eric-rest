@@ -38,10 +38,9 @@ func env(name, fallback string) string {
 	return fallback
 }
 
-// ustva is a VAT pre-return for one of ELSTER's test tax offices. Its TransferHeader carries ERiC's sample
-// manufacturer ID, which the service has to replace with its own; Kz09 has to name the service's ID, or ERiC
-// reports the two differ.
-func ustva(t *testing.T, testmerker bool) string {
+// anmeldung is a pre-return for one of ELSTER's test tax offices. Its TransferHeader carries ERiC's sample
+// manufacturer ID, which the service has to replace with its own, in the TransferHeader and in Kz09.
+func anmeldung(t *testing.T, datenArt string, testmerker bool, steuerfall string) string {
 	t.Helper()
 	if manufacturerID == "" {
 		t.Skip("ERIC_E2E_MANUFACTURER_ID is not set")
@@ -50,12 +49,11 @@ func ustva(t *testing.T, testmerker bool) string {
 	if !testmerker {
 		marker = ""
 	}
-	now := time.Now()
 	return fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
 <Elster xmlns="http://www.elster.de/elsterxml/schema/v11">
   <TransferHeader version="11">
     <Verfahren>ElsterAnmeldung</Verfahren>
-    <DatenArt>UStVA</DatenArt>
+    <DatenArt>%s</DatenArt>
     <Vorgang>send-Auth</Vorgang>
     %s
     <HerstellerID>74931</HerstellerID>
@@ -73,7 +71,7 @@ func ustva(t *testing.T, testmerker bool) string {
         <Empfaenger id="F">%s</Empfaenger>
       </NutzdatenHeader>
       <Nutzdaten>
-        <Anmeldungssteuern xmlns="http://finkonsens.de/elster/elsteranmeldung/ustva/v2026" version="2026">
+        <Anmeldungssteuern xmlns="http://finkonsens.de/elster/elsteranmeldung/%s/v2026" version="2026">
           <Erstellungsdatum>%s</Erstellungsdatum>
           <DatenLieferant>
             <Name>eric-rest e2e</Name>
@@ -82,20 +80,25 @@ func ustva(t *testing.T, testmerker bool) string {
             <Ort>Regensburg</Ort>
           </DatenLieferant>
           <Steuerfall>
-            <Umsatzsteuervoranmeldung>
-              <Jahr>2026</Jahr>
-              <Zeitraum>11</Zeitraum>
-              <Steuernummer>%s</Steuernummer>
-              <Kz09>%s</Kz09>
-              <Kz81>1000</Kz81>
-              <Kz83>190.00</Kz83>
-            </Umsatzsteuervoranmeldung>
+            %s
           </Steuerfall>
         </Anmeldungssteuern>
       </Nutzdaten>
     </Nutzdatenblock>
   </DatenTeil>
-</Elster>`, marker, testTaxOffice, now.Format("20060102"), testTaxNumber, manufacturerID)
+</Elster>`, datenArt, marker, testTaxOffice, strings.ToLower(datenArt), time.Now().Format("20060102"), steuerfall)
+}
+
+// ustva carries ERiC's sample manufacturer ID in Kz09 too, with an adviser's details behind it.
+func ustva(t *testing.T, testmerker bool) string {
+	return anmeldung(t, "UStVA", testmerker, `<Umsatzsteuervoranmeldung>
+              <Jahr>2026</Jahr>
+              <Zeitraum>11</Zeitraum>
+              <Steuernummer>`+testTaxNumber+`</Steuernummer>
+              <Kz09>74931*Erika Muster*Steuerberaterin*0941*123456*Muster GmbH</Kz09>
+              <Kz81>1000</Kz81>
+              <Kz83>190.00</Kz83>
+            </Umsatzsteuervoranmeldung>`)
 }
 
 func certificate(t *testing.T) string {
@@ -335,7 +338,7 @@ func TestValidateNamesTheDataType(t *testing.T) {
 }
 
 func TestValidateReportsFindings(t *testing.T) {
-	xml := strings.Replace(ustva(t, true), "<Kz09>"+manufacturerID+"</Kz09>", "", 1)
+	xml := strings.Replace(ustva(t, true), "<Kz83>190.00</Kz83>", "<Kz83>190</Kz83>", 1)
 	p := problem(t, call(t, http.MethodPost, "/data-sets/validate", map[string]any{"xml": xml}), http.StatusUnprocessableEntity, "error-rejected")
 	findings, _ := p["findings"].([]any)
 	if len(findings) == 0 || findings[0].(map[string]any)["severity"] != "error" {
@@ -380,6 +383,30 @@ func TestSend(t *testing.T) {
 	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
 		t.Errorf("no PDF (%v), pdfError %v", err, got["pdfError"])
 	}
+}
+
+func TestKz09IsInsertedWhereMissing(t *testing.T) {
+	xml := anmeldung(t, "UStVA", true, `<Dauerfristverlaengerung><Jahr>2026</Jahr><Steuernummer>`+testTaxNumber+`</Steuernummer></Dauerfristverlaengerung>`)
+	call(t, http.MethodPost, "/data-sets/validate", map[string]any{"xml": xml}).want(t, http.StatusOK)
+}
+
+func TestLStA(t *testing.T) {
+	v := call(t, http.MethodGet, "/version", nil).want(t, http.StatusOK)
+	if !bytes.Contains(v.body, []byte(`"libchecklsta_2026.so"`)) {
+		t.Skip("the instance has no LStA_2026; it comes with the company package")
+	}
+	xml := anmeldung(t, "LStA", true, `<Lohnsteueranmeldung>
+              <Jahr>2026</Jahr>
+              <Zeitraum>11</Zeitraum>
+              <Steuernummer>`+testTaxNumber+`</Steuernummer>
+              <Kz42_lfdJahr>100.00</Kz42_lfdJahr>
+              <Kz42>100.00</Kz42>
+              <Kz48>100.00</Kz48>
+              <Kz49>0.00</Kz49>
+              <Kz83>100.00</Kz83>
+              <Kz86>1</Kz86>
+            </Lohnsteueranmeldung>`)
+	call(t, http.MethodPost, "/data-sets/validate", map[string]any{"xml": xml}).want(t, http.StatusOK)
 }
 
 func TestMetrics(t *testing.T) {
