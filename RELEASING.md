@@ -82,15 +82,17 @@ tarballs. eric-rest runs nowhere on our side; people run it themselves.
 
 - Reading everything: releases, workflow runs and logs, images, attestations, issues and pull requests.
 - Pulling any published image or tarball and running it locally or on a CI runner with the test manufacturer ID
-  `74931`: `GET /healthz`, `/version`, `/openapi.yaml`, the helper endpoints (`/check`, `/tax-numbers`,
-  `/tax-offices…`, `/selection-lists/…`), and `POST /process` without `send`.
+  `74931`: `GET /healthz`, `/version`, `/openapi.yaml`, the helper endpoints (`/identifiers/check`,
+  `/tax-numbers/convert`, `/states…`, `/test-tax-offices`, `/tax-offices/…`, `/data-types/…/selection-lists` and
+  their deprecated 1.0 routes), `POST /data-sets/validate`, `POST /data-sets/print` and `POST /process` without
+  `send`.
 - Pushing release bookkeeping to `main` and the release tag, as described above.
 - Editing the text of the GitHub release this session published, to fix a mistake in it.
 - Commenting on issues the release fixed and closing them.
 
 **Never without the user:**
 
-- Sending anything to ELSTER (`POST /process` with `send`), even with a Testmerker.
+- Sending anything to ELSTER (`POST /data-sets/send`, `POST /process` with `send`), even with a Testmerker.
 - Deleting or moving a tag, a release or an image tag; marking a release as pre-release.
 - Changing repository settings, branch rules or secrets.
 
