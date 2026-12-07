@@ -319,6 +319,9 @@ type Failed = Error
 // Rejected defines model for Rejected.
 type Rejected = Error
 
+// TooLarge defines model for TooLarge.
+type TooLarge = Error
+
 // SelectionListsParams defines parameters for SelectionLists.
 type SelectionListsParams struct {
 	// Field Only this field's list.
@@ -780,6 +783,8 @@ type FailedJSONResponse Error
 
 type RejectedJSONResponse Error
 
+type TooLargeJSONResponse Error
+
 type CertificateRequestObject struct {
 	Body *CertificateJSONRequestBody
 }
@@ -812,6 +817,20 @@ func (response Certificate400JSONResponse) VisitCertificateResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Certificate413JSONResponse struct{ TooLargeJSONResponse }
+
+func (response Certificate413JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -880,6 +899,20 @@ func (response Check400JSONResponse) VisitCheckResponse(w http.ResponseWriter) e
 	return err
 }
 
+type Check413JSONResponse struct{ TooLargeJSONResponse }
+
+func (response Check413JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type Check500JSONResponse struct{ FailedJSONResponse }
 
 func (response Check500JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
@@ -926,6 +959,20 @@ func (response Decrypt400JSONResponse) VisitDecryptResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Decrypt413JSONResponse struct{ TooLargeJSONResponse }
+
+func (response Decrypt413JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1032,6 +1079,20 @@ func (response Process400JSONResponse) VisitProcessResponse(w http.ResponseWrite
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Process413JSONResponse struct{ TooLargeJSONResponse }
+
+func (response Process413JSONResponse) VisitProcessResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -1147,6 +1208,20 @@ func (response TaxNumber400JSONResponse) VisitTaxNumberResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TaxNumber413JSONResponse struct{ TooLargeJSONResponse }
+
+func (response TaxNumber413JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }

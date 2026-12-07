@@ -52,6 +52,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/TooLarge"
         "500":
           description: ERiC could not be called, or the service has no manufacturer ID.
           content:
@@ -90,6 +92,8 @@ paths:
                 $ref: "#/components/schemas/CheckResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/TooLarge"
         "500":
           $ref: "#/components/responses/Failed"
   /tax-numbers:
@@ -111,6 +115,8 @@ paths:
                 $ref: "#/components/schemas/TaxNumber"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/TooLarge"
         "422":
           $ref: "#/components/responses/Rejected"
         "500":
@@ -245,6 +251,8 @@ paths:
                 $ref: "#/components/schemas/Certificate"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/TooLarge"
         "422":
           $ref: "#/components/responses/Rejected"
         "500":
@@ -268,6 +276,8 @@ paths:
                 $ref: "#/components/schemas/Decrypted"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/TooLarge"
         "422":
           $ref: "#/components/responses/Rejected"
         "500":
@@ -276,6 +286,12 @@ components:
   responses:
     BadRequest:
       description: The request is incomplete or contradicts itself.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    TooLarge:
+      description: The request body is larger than the service accepts (`--max-body`, 32 MB by default).
       content:
         application/json:
           schema:

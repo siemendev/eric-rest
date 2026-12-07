@@ -9,6 +9,7 @@
 //	--lib-dir          ERIC_LIB_DIR          ERiC's lib directory (lib next to the executable)
 //	--log-level        ERIC_LOG_LEVEL        lowest level of ERiC's log: trace, debug, info, warn or error (info)
 //	--log-dir          ERIC_LOG_DIR          write ERiC's log to eric.log in this directory instead (unset)
+//	--max-body         ERIC_MAX_BODY         largest request body, in bytes or with KB, MB or GB (32MB)
 package main
 
 import (
@@ -77,6 +78,7 @@ func main() {
 	libDir := fs.String("lib-dir", env("ERIC_LIB_DIR", defaultLibDir()), "directory with libericapi.so and plugins/, env ERIC_LIB_DIR")
 	logLevel := fs.String("log-level", env("ERIC_LOG_LEVEL", "info"), "lowest level of ERiC's log (trace, debug, info, warn, error), env ERIC_LOG_LEVEL")
 	logDir := fs.String("log-dir", env("ERIC_LOG_DIR", ""), "write ERiC's log to eric.log in this directory instead of the service log, env ERIC_LOG_DIR")
+	maxBody := fs.String("max-body", env("ERIC_MAX_BODY", server.FormatSize(server.DefaultMaxBody)), "largest request body, in bytes or with KB, MB or GB, env ERIC_MAX_BODY")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	_ = fs.Parse(os.Args[1:])
 
@@ -93,6 +95,11 @@ func main() {
 	ericLevel, err := parseLevel(*logLevel)
 	if err != nil {
 		log.Error("log level", "err", err)
+		os.Exit(2)
+	}
+	bodyLimit, err := server.ParseSize(*maxBody)
+	if err != nil {
+		log.Error("max body", "err", err)
 		os.Exit(2)
 	}
 	if *logDir != "" {
@@ -117,6 +124,7 @@ func main() {
 			Package:        ericPackage(*libDir),
 			TmpDir:         os.TempDir(),
 			Log:            log,
+			MaxBody:        bodyLimit,
 		}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}

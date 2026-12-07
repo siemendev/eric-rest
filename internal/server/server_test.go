@@ -225,3 +225,62 @@ func TestWrongMethodNamesTheAllowedOnes(t *testing.T) {
 		t.Fatalf("status %d, Allow %q", status, header.Get("Allow"))
 	}
 }
+
+type unsized struct{ io.Reader }
+
+func TestBodyOverTheLimitIs413(t *testing.T) {
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + strings.Repeat("x", 2048) + `"}`
+	cases := map[string]io.Reader{
+		"with Content-Length": strings.NewReader(body),
+		"chunked":             unsized{strings.NewReader(body)},
+	}
+	for name, r := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := newServer(t, &fakeERiC{})
+			s.MaxBody = 1 << 10
+			status, header, out := request(t, s, http.MethodPost, "/process", r)
+			if status != http.StatusRequestEntityTooLarge || out["error"] != "the request body is larger than the limit of 1 KB" {
+				t.Fatalf("status %d, %v", status, out)
+			}
+			if header.Get("Content-Type") != "application/json" {
+				t.Fatalf("Content-Type %q", header.Get("Content-Type"))
+			}
+		})
+	}
+}
+
+func TestDefaultLimitTakesLargeDataSets(t *testing.T) {
+	f := &fakeERiC{}
+	xml := strings.Replace(withoutMarker, "x", strings.Repeat("x", 20<<20), 1)
+	status, out := post(t, f, `{"dataTypeVersion":"Bilanz_6.9","xml":"`+xml+`"}`)
+	if status != http.StatusOK || f.got == nil {
+		t.Fatalf("status %d, %v", status, out)
+	}
+}
+
+func TestParseSize(t *testing.T) {
+	good := map[string]int64{
+		"1048576": 1 << 20,
+		"512KB":   512 << 10,
+		"16MB":    16 << 20,
+		"16 mb":   16 << 20,
+		"16MiB":   16 << 20,
+		"2g":      2 << 30,
+		"100b":    100,
+	}
+	for in, want := range good {
+		if got, err := ParseSize(in); err != nil || got != want {
+			t.Errorf("%q: %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "MB", "0", "-1MB", "1.5MB", "16TB", "99999999999GB"} {
+		if got, err := ParseSize(in); err == nil {
+			t.Errorf("%q accepted as %d", in, got)
+		}
+	}
+	for n, want := range map[int64]string{32 << 20: "32 MB", 1 << 30: "1 GB", 3 << 10: "3 KB", 1536: "1536 bytes"} {
+		if got := FormatSize(n); got != want {
+			t.Errorf("%d: %q, want %q", n, got, want)
+		}
+	}
+}

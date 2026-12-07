@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
@@ -14,8 +15,6 @@ import (
 	"github.com/siemendev/eric-rest/api"
 	"github.com/siemendev/eric-rest/internal/eric"
 )
-
-const maxBody = 4 << 20
 
 // ERiC is what the server needs from eric.Library.
 type ERiC interface {
@@ -43,13 +42,24 @@ type Server struct {
 	ManufacturerID string
 	TmpDir         string
 	Log            *slog.Logger
+	// MaxBody is the largest request body accepted, DefaultMaxBody when zero.
+	MaxBody int64
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
 
 func (s *Server) Handler() http.Handler {
+	limit := s.MaxBody
+	if limit <= 0 {
+		limit = DefaultMaxBody
+	}
+	tooLarge := "the request body is larger than the limit of " + FormatSize(limit)
 	strict := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+				writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
+				return
+			}
 			writeError(w, http.StatusBadRequest, decodeError(err))
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
@@ -66,7 +76,11 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.Handle("/", routeError(mux))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		if r.ContentLength > limit {
+			writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
 	})
 }

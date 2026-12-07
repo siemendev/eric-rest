@@ -58,6 +58,11 @@ Every option is a flag or an environment variable; the flag wins.
 | `--lib-dir`         | `ERIC_LIB_DIR`         | `lib` next to the executable         |
 | `--log-level`       | `ERIC_LOG_LEVEL`       | `info`                               |
 | `--log-dir`         | `ERIC_LOG_DIR`         | unset                                |
+| `--max-body`        | `ERIC_MAX_BODY`        | `32MB`                               |
+
+`--max-body` is the largest request body eric-rest accepts, in bytes or with `KB`, `MB` or `GB` (powers of 1024);
+a larger one is answered with `413`. The XML travels JSON-escaped and the certificate base64-encoded, so a body is
+noticeably larger than the data set; raise the limit for very large E-Bilanz or KSt data sets.
 
 eric-rest logs JSON lines to stdout, ERiC's own log included. `logger` tells them apart: `eric-rest` for the
 service's records, `eric` for ERiC's, which carry its level and, after start-up, its `category`. `ERIC_LOG_LEVEL`
