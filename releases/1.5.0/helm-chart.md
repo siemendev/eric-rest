@@ -12,7 +12,7 @@ A Helm chart released with every version on `oci://ghcr.io/siemendev/charts/eric
 
 ## Pre-release
 
-- [ ] The `chart` job of the ci workflow is green on the release branch. It installs the chart and the Kustomize
+- [x] The `chart` job of the ci workflow is green on the release branch. (ci run on 1.x at ae21ae1: success) It installs the chart and the Kustomize
   base into a kind cluster with the published `1-small-business-slim` image; the release's own `chart` job only
   lints, packages and pushes. Must hold before the tag is pushed.
 
