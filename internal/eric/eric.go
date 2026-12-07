@@ -3,12 +3,15 @@
 package eric
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -95,14 +98,62 @@ type Certificate struct {
 
 // Library is a loaded ERiC. All calls go through one goroutine locked to its OS thread.
 type Library struct {
-	jobs chan func(*api)
+	jobs    chan func(*api)
+	closing chan struct{}
+	stopped chan struct{}
+	once    sync.Once
+	obs     Observer
+}
+
+// Observer follows the jobs through the queue in front of ERiC's thread. A job is enqueued, then either started
+// and finished, or abandoned when its context ends or ERiC shuts down before it ran. The methods must be quick and
+// safe for concurrent use.
+type Observer interface {
+	Enqueued()
+	Started(waited time.Duration)
+	Abandoned(waited time.Duration)
+	Finished()
+}
+
+type noObserver struct{}
+
+func (noObserver) Enqueued()               {}
+func (noObserver) Started(time.Duration)   {}
+func (noObserver) Abandoned(time.Duration) {}
+func (noObserver) Finished()               {}
+
+// Observe reports the queue to o. Call it before the first call to the library.
+func (l *Library) Observe(o Observer) {
+	if o == nil {
+		o = noObserver{}
+	}
+	l.obs = o
+}
+
+// ErrClosed is returned for calls made or still waiting after Close.
+var ErrClosed = errors.New("ERiC is shut down")
+
+func newLibrary() *Library {
+	return &Library{jobs: make(chan func(*api)), closing: make(chan struct{}), stopped: make(chan struct{}), obs: noObserver{}}
+}
+
+// serve runs jobs until Close.
+func (l *Library) serve(a *api) {
+	for {
+		select {
+		case job := <-l.jobs:
+			job(a)
+		case <-l.closing:
+			return
+		}
+	}
 }
 
 // Open loads libericapi.so from libDir and keeps it loaded until Close. ERiC's log goes to log, one record per
 // line; with logDir set, ERiC writes its own eric.log there instead.
 func Open(libDir, logDir string, log *slog.Logger) (*Library, error) {
 	ready := make(chan error, 1)
-	l := &Library{jobs: make(chan func(*api))}
+	l := newLibrary()
 	go l.run(libDir, logDir, log, ready)
 	if err := <-ready; err != nil {
 		return nil, err
@@ -178,36 +229,61 @@ func (l *Library) run(libDir, logDir string, log *slog.Logger, ready chan<- erro
 		}
 	}
 	ready <- nil
-	for job := range l.jobs {
-		job(a)
-	}
+	defer close(l.stopped)
+	l.serve(a)
 	if stream != nil {
 		a.registerLog(0, 0, 0)
 	}
 	a.shutdown()
 }
 
-// Close shuts ERiC down.
-func (l *Library) Close() { close(l.jobs) }
+// Close lets a running call finish, turns away the waiting ones and shuts ERiC down.
+func (l *Library) Close() {
+	l.once.Do(func() { close(l.closing) })
+	<-l.stopped
+}
 
-func (l *Library) do(fn func(*api)) {
+// do runs fn on ERiC's thread once the jobs before it are done. A job whose ctx ends while it waits never runs and
+// do returns ctx's error; a job that has started runs to the end.
+func (l *Library) do(ctx context.Context, fn func(*api)) error {
 	done := make(chan struct{})
-	l.jobs <- func(a *api) {
+	var skipped error
+	queued := time.Now()
+	l.obs.Enqueued()
+	job := func(a *api) {
 		defer close(done)
+		if skipped = ctx.Err(); skipped != nil {
+			l.obs.Abandoned(time.Since(queued))
+			return
+		}
+		l.obs.Started(time.Since(queued))
+		defer l.obs.Finished()
 		fn(a)
 	}
+	select {
+	case l.jobs <- job:
+	case <-ctx.Done():
+		l.obs.Abandoned(time.Since(queued))
+		return ctx.Err()
+	case <-l.closing:
+		l.obs.Abandoned(time.Since(queued))
+		return ErrClosed
+	}
 	<-done
+	return skipped
 }
 
 // Process validates the data set and, with Send, transmits it signed with cert. With PDFPath set, ERiC prints the
-// return (a preview watermark unless it was sent).
-func (l *Library) Process(req Request, cert *Certificate) (Result, error) {
+// return (a preview watermark unless it was sent). If ctx ends before ERiC gets to it, nothing is validated or sent.
+func (l *Library) Process(ctx context.Context, req Request, cert *Certificate) (Result, error) {
 	if req.Send && (cert == nil || len(cert.PKCS12) == 0) {
 		return Result{}, errors.New("sending needs a certificate")
 	}
 	var res Result
 	var err error
-	l.do(func(a *api) { res, err = a.run(req, cert) })
+	if cancelled := l.do(ctx, func(a *api) { res, err = a.run(req, cert) }); cancelled != nil {
+		return Result{}, cancelled
+	}
 	return res, err
 }
 
