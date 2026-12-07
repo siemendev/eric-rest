@@ -44,28 +44,37 @@ Checked, nothing needed.
 Run against the published image with the test manufacturer ID, as `RELEASING.md` allows. Nothing here was run
 against a real ERiC: all tests use fakes.
 
-- [ ] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z` logs one
+- [x] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z` logs one
       `WARN` that the service is unauthenticated, then `listening`.
-- [ ] `GET /states`, `GET /states/28/tax-offices`, `GET /test-tax-offices`, `GET /tax-offices/2806` and
+      Verified 2026-12-07 on `:1.4.0` (amd64): WARN "no authentication…", then `listening` with `version: v1.4.0`.
+- [x] `GET /states`, `GET /states/28/tax-offices`, `GET /test-tax-offices`, `GET /tax-offices/2806` and
       `GET /data-types/UStVA_2026/selection-lists` answer 200 with JSON; the deprecated `GET /tax-offices/states`
       answers the same body plus `Deprecation: @1796601600` and a `Link` header naming `/states`.
+      Verified: all 200 JSON; the old route has the same body, `Deprecation: @1796601600`, `Link: </states>`. UStVA_2026 has no selection lists (ERiC: 404 `error-no-data`, correct); `ESt_2025` answers 200.
 - [ ] `POST /data-sets/validate` with a valid UStVA test data set (Testmerker `700000004`) and without
       `dataTypeVersion` answers 200: the version is derived from the XML. With a field broken on purpose it
       answers 422 with `type` ending `#error-rejected` and a non-empty `findings` list whose entries carry `text`.
       If `findings` is empty while `result` holds ERiC's errors, the element names in
       `internal/server/result.go` don't match the real ERiC output.
+      Open: ERiC turns the test manufacturer ID 74931 down before validating ("Hersteller-ID ist gesperrt", 610301202), so no real findings come back. Seen: `422` `error-rejected` with code and detail, and no `dataTypeVersion` was needed (derived). Needs a run with the operator's own manufacturer ID.
 - [ ] `POST /data-sets/print` with the valid data set answers `Content-Type: application/pdf` and a file that opens
       as a PDF with a preview watermark.
+      Open for the same reason: answers the `422` `error-rejected` problem as JSON; the PDF path needs a manufacturer ID ERiC accepts.
 - [ ] `POST /process` without `send` still answers 200 with `ok`, `code` and `result` exactly as in 1.2, now also
       with `findings`.
-- [ ] A request with malformed JSON answers 400 with `type`, `title`, `status`, `detail`, `requestId` and `error`,
+      Open: answers `200`, `ok: false`, `code` and `message` as in 1.2, with `Deprecation` and two `Link` successors; `findings` and `result` can only be seen once ERiC validates (own manufacturer ID).
+- [x] A request with malformed JSON answers 400 with `type`, `title`, `status`, `detail`, `requestId` and `error`,
       `Content-Type: application/json`; the response carries `X-Request-ID`, and the access log has a `request`
       record with the same `requestId`.
-- [ ] `GET /metrics` shows `eric_rest_http_requests_total` with a `route` label of the matched pattern and
+      Verified: `400` `about:blank` with detail "syntax error at byte 10", `requestId` and `error`, `Content-Type: application/json`; `X-Request-Id: verify-1-4-0` echoed and the `request` log record carries it.
+- [x] `GET /metrics` shows `eric_rest_http_requests_total` with a `route` label of the matched pattern and
       `eric_rest_eric_calls_total` after the calls above.
-- [ ] With `-e ERIC_API_TOKENS=<a 16+ character token>`: `GET /version` without the token answers 401 with
+      Verified: `eric_rest_http_requests_total{route="/data-types/{dataTypeVersion}/selection-lists",…}` and `eric_rest_eric_calls_total` by operation and result.
+- [x] With `-e ERIC_API_TOKENS=<a 16+ character token>`: `GET /version` without the token answers 401 with
       `WWW-Authenticate: Bearer realm="eric-rest"`, with it 200; `GET /healthz` answers 204 without it.
-- [ ] The arm64 image passes the first two checks too.
+      Verified: `/healthz` 204 without token, `/version` 401 with `WWW-Authenticate: Bearer realm="eric-rest"`, 200 with it; the token does not appear in the log.
+- [x] The arm64 image passes the first two checks too.
+      Verified with `--platform linux/arm64`: same WARN and `listening`, `/states` 200, the old route with its headers.
 
 ## Backfills & migrations
 
