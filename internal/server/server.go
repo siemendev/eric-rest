@@ -5,32 +5,34 @@ import (
 	"bytes"
 	"context"
 	"encoding/xml"
+	"errors"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
+
+	"go.yaml.in/yaml/v4"
 
 	"github.com/siemendev/eric-rest/api"
 	"github.com/siemendev/eric-rest/internal/eric"
+	"github.com/siemendev/eric-rest/internal/metrics"
 )
-
-const maxBody = 4 << 20
 
 // ERiC is what the server needs from eric.Library.
 type ERiC interface {
-	Process(req eric.Request, cert *eric.Certificate) (eric.Result, error)
-	Version() (string, error)
-	Check(kind eric.Check, value string) error
-	FormatTaxNumber(elster string) (string, error)
-	ElsterTaxNumber(notice, state, taxOffice string) (string, error)
-	TaxOfficeStates() (string, error)
-	TaxOffices(state string) (string, error)
-	TestTaxOffices() (string, error)
-	TaxOffice(number string) (string, error)
-	SelectionLists(dataTypeVersion, field string) (string, error)
-	CertificateDetails(cert eric.Certificate) (string, error)
-	Decode(cert eric.Certificate, base64 string) (string, error)
+	Process(ctx context.Context, req eric.Request, cert *eric.Certificate) (eric.Result, error)
+	Version(ctx context.Context) (string, error)
+	Check(ctx context.Context, kind eric.Check, value string) error
+	FormatTaxNumber(ctx context.Context, elster string) (string, error)
+	ElsterTaxNumber(ctx context.Context, notice, state, taxOffice string) (string, error)
+	TaxOfficeStates(ctx context.Context) (string, error)
+	TaxOffices(ctx context.Context, state string) (string, error)
+	TestTaxOffices(ctx context.Context) (string, error)
+	TaxOffice(ctx context.Context, number string) (string, error)
+	SelectionLists(ctx context.Context, dataTypeVersion, field string) (string, error)
+	CertificateDetails(ctx context.Context, cert eric.Certificate) (string, error)
+	Decode(ctx context.Context, cert eric.Certificate, base64 string) (string, error)
 }
 
 type Server struct {
@@ -43,24 +45,78 @@ type Server struct {
 	ManufacturerID string
 	TmpDir         string
 	Log            *slog.Logger
+	// MaxBody is the largest request body accepted, DefaultMaxBody when zero.
+	MaxBody int64
+	// Tokens are the bearer tokens a request may carry; with any, every request except GET /healthz needs one.
+	Tokens []string
+	// RequireClientCert makes every request except GET /healthz need a verified TLS client certificate.
+	RequireClientCert bool
+	// Metrics, when set, counts requests and ERiC calls and is served at /metrics.
+	Metrics *metrics.Metrics
+
+	specJSON map[string]any
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
 
 func (s *Server) Handler() http.Handler {
-	h := api.Handler(api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
-			http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
+	h := *s
+	if h.Metrics != nil {
+		h.ERiC = instrumented{ERiC: h.ERiC, m: h.Metrics}
+	}
+	if spec, err := specJSON(h.ServiceVersion); err == nil {
+		h.specJSON = spec
+	}
+	return h.handler()
+}
+
+func (s *Server) handler() http.Handler {
+	limit := s.MaxBody
+	if limit <= 0 {
+		limit = DefaultMaxBody
+	}
+	tooLarge := "the request body is larger than the limit of " + FormatSize(limit)
+	strict := api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+			if _, ok := errors.AsType[*http.MaxBytesError](err); ok {
+				writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
+				return
+			}
+			writeError(w, http.StatusBadRequest, decodeError(err))
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			s.Log.Error("response", "err", err)
-			http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
-		},
-	}))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
-		h.ServeHTTP(w, r)
+		ResponseErrorHandlerFunc: s.responseError,
 	})
+	mux := http.NewServeMux()
+	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
+		BaseRouter: mux,
+		ErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+			writeError(w, http.StatusBadRequest, paramError(err))
+		},
+	})
+	if s.Metrics != nil {
+		mux.Handle("GET /metrics", s.Metrics.Handler())
+	}
+	mux.Handle("/", routeError(mux))
+	inner := s.authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ContentLength > limit {
+			writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
+			return
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		if _, pattern := mux.Handler(r); pattern != "" {
+			s.deprecate(w, r, pattern)
+		}
+		mux.ServeHTTP(w, r)
+	}))
+	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, r.Pattern = mux.Handler(r)
+		inner.ServeHTTP(w, r)
+	}))
+}
+
+func (s *Server) responseError(w http.ResponseWriter, r *http.Request, err error) {
+	s.log(r.Context()).Error("response", "err", err)
+	writeError(w, http.StatusInternalServerError, "internal error")
 }
 
 func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthResponseObject, error) {
@@ -68,66 +124,44 @@ func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthRes
 }
 
 func (s *Server) Spec(context.Context, api.SpecRequestObject) (api.SpecResponseObject, error) {
-	return api.Spec200ApplicationyamlResponse{Body: bytes.NewReader(api.Spec), ContentLength: int64(len(api.Spec))}, nil
+	spec := specWithVersion(api.Spec, s.ServiceVersion)
+	return api.Spec200ApplicationyamlResponse{Body: bytes.NewReader(spec), ContentLength: int64(len(spec))}, nil
 }
 
-func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
-	req := request.Body
-	if req == nil || req.DataTypeVersion == "" || req.Xml == "" {
-		return api.Process400JSONResponse{Error: "dataTypeVersion and xml are required"}, nil
+func (s *Server) SpecJSON(context.Context, api.SpecJSONRequestObject) (api.SpecJSONResponseObject, error) {
+	spec := s.specJSON
+	if spec == nil {
+		var err error
+		if spec, err = specJSON(s.ServiceVersion); err != nil {
+			return nil, err
+		}
 	}
+	return api.SpecJSON200JSONResponse(spec), nil
+}
 
-	if s.ManufacturerID == "" {
-		return api.Process500JSONResponse{Error: "the service has no manufacturer ID (--manufacturer-id or ERIC_MANUFACTURER_ID)"}, nil
+// specJSON is the spec with the running service's version, decoded to be served as JSON.
+func specJSON(version string) (map[string]any, error) {
+	var spec map[string]any
+	if err := yaml.Unmarshal(specWithVersion(api.Spec, version), &spec); err != nil {
+		return nil, err
 	}
-	data, err := withManufacturer(req.Xml, s.ManufacturerID)
-	if err != nil {
-		return api.Process400JSONResponse{Error: err.Error()}, nil
-	}
+	return spec, nil
+}
 
-	ereq := eric.Request{XML: data, DataTypeVersion: req.DataTypeVersion}
-	var cert *eric.Certificate
-	if send := req.Send; send != nil {
-		if len(send.Certificate) == 0 {
-			return api.Process400JSONResponse{Error: "send.certificate is required"}, nil
-		}
-		live := send.Live != nil && *send.Live
-		hasMarker := testMarker(data) != ""
-		if !live && !hasMarker {
-			return api.Process400JSONResponse{Error: "the data set has no Testmerker; set send.live to file a real return"}, nil
-		}
-		if live && hasMarker {
-			return api.Process400JSONResponse{Error: "send.live is set but the data set has a Testmerker"}, nil
-		}
-		ereq.Send = true
-		cert = &eric.Certificate{PKCS12: send.Certificate, PIN: send.Pin}
-	}
+var infoVersion = regexp.MustCompile(`(?m)^(info:\n(?:[ #].*\n|\n)*?  version:) .*$`)
 
-	if req.Pdf != nil && *req.Pdf {
-		dir, err := os.MkdirTemp(s.TmpDir, "print-")
-		if err != nil {
-			return api.Process500JSONResponse{Error: err.Error()}, nil
-		}
-		defer os.RemoveAll(dir)
-		ereq.PDFPath = filepath.Join(dir, "return.pdf")
+// specWithVersion puts the running service's version into the spec's info.version.
+func specWithVersion(spec []byte, version string) []byte {
+	if version == "" {
+		return spec
 	}
-
-	res, err := s.ERiC.Process(ereq, cert)
-	if err != nil {
-		s.Log.Error("eric", "err", err)
-		return api.Process500JSONResponse{Error: err.Error()}, nil
+	m := infoVersion.FindSubmatchIndex(spec)
+	if m == nil {
+		return spec
 	}
-	out := api.Process200JSONResponse{Ok: res.Code == 0, Code: res.Code}
-	out.Message = nonEmpty(res.Message)
-	out.Result = nonEmpty(res.Result)
-	out.ServerResponse = nonEmpty(res.ServerResponse)
-	if ereq.PDFPath != "" {
-		if pdf, err := os.ReadFile(ereq.PDFPath); err == nil {
-			out.Pdf = &pdf
-		}
-	}
-	s.Log.Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)
-	return out, nil
+	out := append([]byte{}, spec[:m[3]]...)
+	out = append(out, " "+strconv.Quote(version)...)
+	return append(out, spec[m[1]:]...)
 }
 
 func testMarker(data string) string {
