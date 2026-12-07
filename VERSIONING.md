@@ -111,7 +111,7 @@ the pull request that introduces the deprecation or the break, like the debrief.
    (`git tag --sort=v:refname --contains $(git log --diff-filter=A --format=%H -1 -- upgrading/<N+1>.0/<theme>.md) | head -1`), so
    readers know from which version on they can switch ahead of the upgrade. Delete `upgrading/<N+1>.0/`. Both are
    part of the cut commit.
-4. The changelog section of the major version links `UPGRADING-<N+1>.0.md` under `### Action needed`.
+4. The changelog section of the major version links `UPGRADING-<N+1>.0.md` under `### Upgrading`.
 
 After the tag, create the branch of the new major version from it (`git branch N+1.x vN+1.0.0`, push it, give it
 the branch rules of the other version branches) and make it the repository's default branch. `main` is now the
