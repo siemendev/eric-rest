@@ -116,8 +116,8 @@ Helm chart on `ghcr.io/siemendev/charts/eric-rest` and the tarballs. eric-rest r
 - Pulling any published image or tarball and running it locally or on a CI runner with the operator's manufacturer
   ID (see Test surfaces): `GET /healthz`, `/version`, `/openapi.yaml`, the helper endpoints (`/identifiers/check`,
   `/tax-numbers/convert`, `/states…`, `/test-tax-offices`, `/tax-offices/…`, `/data-types/…/selection-lists`),
-  `POST /data-sets/validate` and `POST /data-sets/print`. The test manufacturer ID `74931` is enough to start an image and for the helpers; ERiC refuses it for
-  every data set.
+  `POST /data-sets/validate` and `POST /data-sets/print`. The test manufacturer ID `74931` is enough to start an
+  image and for the helpers; ERiC refuses it for every data set.
 - Test sends to ELSTER: data sets with a `Testmerker`, signed with ERiC's test certificate, through the e2e suite
   (`go test -tags e2e ./e2e`) or the `e2e` workflow. ELSTER treats them as test cases.
 - Pushing release bookkeeping to `main` and the release tag, as described above.
