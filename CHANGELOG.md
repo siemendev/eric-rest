@@ -3,17 +3,75 @@
 What changed in each release of eric-rest. The newest release is at the top; every section is also the text of
 its [GitHub release](https://github.com/siemendev/eric-rest/releases).
 
+## 1.4.0 (2026-12-07)
+
+A big round of API and operations improvements: data set answers come as JSON, errors follow RFC 9457, a
+consistent set of routes replaces the 1.0 ones, and eric-rest can now protect itself with tokens, HTTPS and client
+certificates. Everything stays backwards compatible within 1.x.
+
+### Added
+
+**Consistent routes.** `POST /data-sets/validate`, `/data-sets/send`, `/data-sets/print`, `/identifiers/check`,
+`/tax-numbers/convert`, `/certificates/inspect`, `/data-retrieval/decrypt`, and `GET /states`,
+`/states/{state}/tax-offices`, `/test-tax-offices`, `/data-types/{dataTypeVersion}/selection-lists`. The
+`/data-sets` routes answer a rejected data set with `422` (findings included) instead of `200` with `ok: false`,
+and `POST /data-sets/print` answers the PDF itself as `application/pdf`. See
+[API](https://github.com/siemendev/eric-rest#api).
+
+**Findings and ticket as JSON.** Data set answers now carry ERiC's validation findings, the transfer ticket and the
+tax office server's return codes as JSON (`findings`, `ticket`, `server`, `teleNumbers`), so clients no longer parse
+XML out of the answer. The raw `result` and `serverResponse` XML stay.
+
+**Optional authentication.** Bearer tokens (`ERIC_API_TOKENS`, `ERIC_API_TOKENS_FILE`, several at once for
+rotation), HTTPS (`ERIC_TLS_CERT`, `ERIC_TLS_KEY`, reloaded when renewed) and client certificates
+(`ERIC_TLS_CLIENT_CA`). All off by default; without them eric-rest warns at start-up that anyone who reaches it can
+send under your manufacturer ID. See [Securing it](https://github.com/siemendev/eric-rest#securing-it).
+
+- `GET /metrics` serves Prometheus metrics: requests, ERiC calls and the ERiC queue.
+- Every request gets an access log record and an `X-Request-ID` header, taken from the caller or generated, which
+  every log record of the request carries too.
+- `ERIC_SERVICE_LOG_LEVEL` filters eric-rest's own log; `ERIC_LOG_LEVEL` still filters only ERiC's.
+- `GET /openapi.json` serves the contract as JSON, and both spec documents name the running version.
+- `/process` reports a requested PDF it could not read in `pdfError` instead of leaving it out silently.
+
+### Changed
+
+**Standard error answers.** Every error now carries the RFC 9457 fields `type`, `title`, `status` and `detail`,
+plus `requestId`; `error` and `code` stay for now. Bad requests say what is wrong instead of "invalid request", and
+every error is JSON, unknown paths and wrong methods included. See
+[Errors](https://github.com/siemendev/eric-rest#errors).
+
+- `dataTypeVersion` is optional for most data types; eric-rest reads it from the XML.
+- The request body limit went from a fixed 4 MB to 32 MB, configurable with `ERIC_MAX_BODY`; a larger body gets a
+  `413`.
+- A request whose client gave up while waiting for ERiC is no longer run, so a send whose caller is gone does not
+  go out. ERiC calls run one at a time per instance; to handle more at once, run more instances.
+
+### Deprecated
+
+- The 1.0 routes (`/process`, `/check`, `/decrypt`, …): move to the consistent routes above. They keep working until
+  2.0 and answer with a `Deprecation` and a `Link` header naming their successor. See
+  [Deprecated routes](https://github.com/siemendev/eric-rest#deprecated-routes).
+- `error` in error answers: read `detail` instead. `error` goes away in 2.0, and error answers then come as
+  `application/problem+json`.
+- `ERIC_REST_LISTEN`: rename it to `ERIC_LISTEN`. The old name still works and logs a warning; it goes away in 2.0.
+
+### Fixed
+
+- Shutting down while requests still waited for ERiC could crash the process; they now get an error and the
+  service stops cleanly.
+
 ## 1.3.0 (2026-12-07)
 
 Every package now also comes as a slim variant with only the current tax years, ERiC's log moves into the
 service's JSON log on stdout, and every release can be verified with build provenance attestations.
 
-### Action needed
+### Upgrading
 
 - If you read ERiC's `eric.log` from the temp directory, set `ERIC_LOG_DIR` to the directory you want it in;
   without it eric-rest no longer writes an `eric.log`.
 
-### The big things
+### Added
 
 **Slim images.** Every package now also comes as `-slim` with only the current tax years (2025 on), at about a
 third of the size: `ghcr.io/siemendev/eric-rest:small-business-slim` is 140 MB instead of 450 MB. `slim` is short
@@ -24,22 +82,23 @@ See [Packages](https://github.com/siemendev/eric-rest#packages).
 SBOM. `gh attestation verify` proves a file or image was built by this repository's release workflow; see
 Verifying a release in [SECURITY.md](https://github.com/siemendev/eric-rest/blob/1.x/SECURITY.md).
 
-### Good to know
-
-- Packages without `-slim` carry every tax year ERiC ships again, back to 2016, instead of 2022 on as in 1.2.0.
-  They grow accordingly (`small-business` from 250 to 450 MB); `latest` stays `small-business`.
-- ERiC's log is now part of eric-rest's JSON log on stdout: one record per message with `"logger":"eric"`, its
-  level and category; eric-rest's own records carry `"logger":"eric-rest"`. `ERIC_LOG_LEVEL` (`trace`, `debug`,
-  `info`, `warn`, `error`; default `info`) filters it. See [Options](https://github.com/siemendev/eric-rest#options).
 - eric-rest now promises backwards compatibility within a major version: the API, options, log fields, image tags
   and the forms a package carries. Breaking changes wait for the next major version and come with an
   `UPGRADING-X.0.md`. Pin `1-<variant>` (e.g. `1-small-business`) to get every compatible update; see
   [VERSIONING.md](https://github.com/siemendev/eric-rest/blob/1.x/VERSIONING.md).
-- `latest`, `slim` and the plain variant tags stay on the newest major version, also when an older one gets a fix.
-- `GET /version` names the variant (`small-business-slim`). Own builds choose it with `ERIC_SLIM=true`;
-  `ERIC_FROM_YEAR` sets the first tax year a slim build keeps.
+- Own builds choose the slim variant with `ERIC_SLIM=true`; `ERIC_FROM_YEAR` sets the first tax year it keeps.
 - Bundles and images contain `NOTICE`, which says that ERiC is under its own licence; `LICENSE` is plain MIT.
 - Security reports go through GitHub's private vulnerability reporting.
+
+### Changed
+
+- ERiC's log is now part of eric-rest's JSON log on stdout: one record per message with `"logger":"eric"`, its
+  level and category; eric-rest's own records carry `"logger":"eric-rest"`. `ERIC_LOG_LEVEL` (`trace`, `debug`,
+  `info`, `warn`, `error`; default `info`) filters it. See [Options](https://github.com/siemendev/eric-rest#options).
+- Packages without `-slim` carry every tax year ERiC ships again, back to 2016, instead of 2022 on as in 1.2.0.
+  They grow accordingly (`small-business` from 250 to 450 MB); `latest` stays `small-business`.
+- `latest`, `slim` and the plain variant tags stay on the newest major version, also when an older one gets a fix.
+- `GET /version` names the variant (`small-business-slim`).
 
 ### Fixed
 
@@ -50,14 +109,12 @@ Verifying a release in [SECURITY.md](https://github.com/siemendev/eric-rest/blob
 eric-rest now comes in four packages that differ only in the forms they carry, so you pull only the ERiC plugins
 you need. The default image carries everything it did before.
 
-### The big things
+### Added
 
-Pick a package by its tag: `private` (income tax and the ELSTER mailbox), `small-business` (adds VAT, EÜR and
-trade tax), `company` (adds corporate tax, E-Bilanz and payroll tax returns) or `full`. Each carries forms from tax
-year 2022 on. Images are tagged `<version>-<package>`, and every package has its own release tarball. `GET /version`
-names the package.
-
-### Good to know
+**Packages.** Pick a package by its tag: `private` (income tax and the ELSTER mailbox), `small-business` (adds VAT,
+EÜR and trade tax), `company` (adds corporate tax, E-Bilanz and payroll tax returns) or `full`. Each carries forms
+from tax year 2022 on. Images are tagged `<version>-<package>`, and every package has its own release tarball.
+`GET /version` names the package.
 
 - Every package includes ElsterDatenabholung and ElsterBereitstellung, which `/decrypt` needs.
 - Your own builds can pick plugins by hand with `ERIC_PLUGINS` and a first tax year with `ERIC_FROM_YEAR`.
@@ -66,7 +123,7 @@ names the package.
 
 ERiC's helper functions are now available over HTTP.
 
-### The big things
+### Added
 
 New endpoints check tax numbers, tax office numbers, tax IDs, W-IdNr, IBAN, BIC and EW-Az, convert tax numbers
 between the ELSTER and the notice format, list tax offices with their addresses and opening hours, return a data
@@ -78,7 +135,7 @@ a `422` with ERiC's return code and text.
 
 The first release: an HTTP service with an OpenAPI contract around ERiC.
 
-### The big things
+### Added
 
 `POST /process` validates an ELSTER data set, prints it as PDF if asked and sends it with the certificate and PIN
 that come with the request. Nothing is stored. A data set without a Testmerker is only sent with
