@@ -11,6 +11,8 @@
   existing setups is split into a compatible part with a deprecation on `N.x` and the clean-up on `main`, and adds
   an upgrade entry under `upgrading/`. After a merge into `N.x`, merge it up to `main` (merge commit, no squash).
   Only release bookkeeping is pushed to a branch directly (see [`RELEASING.md`](RELEASING.md)).
+- English is the primary language. `README.de.md` and `site/de/` are German versions of `README.md` and
+  `site/index.html`; a change to one goes into the other in the same pull request.
 - `go test ./...`, `golangci-lint run` and `go generate ./...` (no diff) before a commit; the `Dockerfile` is the
   single place for the ERiC version.
 
