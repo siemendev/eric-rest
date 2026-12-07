@@ -85,7 +85,7 @@ func main() {
 		return
 	}
 
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("logger", "eric-rest")
 	if !manufacturerID.MatchString(*id) {
 		log.Error("a manufacturer ID (Hersteller-ID, five digits) is required: --manufacturer-id or ERIC_MANUFACTURER_ID")
 		os.Exit(2)

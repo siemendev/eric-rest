@@ -43,7 +43,7 @@ No backfill.
 ### Need to know
 
 - ERiC's log is now part of eric-rest's JSON log on stdout: one record per message with `"logger":"eric"`, its
-  level and category. `ERIC_LOG_LEVEL` (`trace`, `debug`, `info`, `warn`, `error`; default `info`) filters it.
+  level and category. eric-rest's own records carry `"logger":"eric-rest"`. `ERIC_LOG_LEVEL` (`trace`, `debug`, `info`, `warn`, `error`; default `info`) filters it.
   Docs: https://github.com/siemendev/eric-rest#options
 - `action` — If you read `eric.log` from the temp directory, set `ERIC_LOG_DIR` to the directory you want it in;
   without it no `eric.log` is written any more.
