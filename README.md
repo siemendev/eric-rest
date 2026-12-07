@@ -146,8 +146,9 @@ version, and as JSON at `GET /openapi.json`. `GET /healthz` answers 204 once ERi
 `GET /metrics` serves Prometheus metrics: `eric_rest_http_requests_total` and
 `eric_rest_http_request_duration_seconds` by route (the endpoint's pattern, such as `/tax-offices/{number}`), method
 and status; `eric_rest_eric_calls_total` and `eric_rest_eric_call_duration_seconds` by ERiC operation, with the
-result `ok`, `rejected` (ERiC returned an error code), `failed` or `cancelled`; `eric_rest_eric_process_results_total`
-by the return code of `/process` (`0` is success); and ERiC's queue, which runs one call at a time:
+result `ok`, `rejected` (ERiC returned an error code), `failed` or `cancelled`; `eric_rest_data_set_results_total`
+by ERiC's return code for the data sets of the `/data-sets` routes (`0` is success); and ERiC's queue, which runs
+one call at a time:
 `eric_rest_eric_queue_waiting`, `eric_rest_eric_queue_running` and `eric_rest_eric_queue_wait_seconds`. Go's
 runtime and process metrics come along.
 
@@ -188,8 +189,7 @@ Nutzdaten root element, the way ERiC's Datenartversionmatrix names them. That co
 Verfahren except E-Bilanz (its taxonomy is not in the XML), `IBANMeldung` and the `ElsterLohn2` notifications; the
 annual returns from the year they moved to the new Nutzdaten structure (2019 to 2021, depending on the return);
 UStVA and LStA from 2021; and `KapEStInvStG` from 2022. A data set eric-rest cannot name needs `dataTypeVersion`;
-without it the answer is `400`. On the `/data-sets` routes a `dataTypeVersion` that contradicts the data set is a
-`400` too; the deprecated `/process` passes it on to ERiC as before.
+without it the answer is `400`. A `dataTypeVersion` that contradicts the data set is a `400` too.
 
 Around that, ERiC's helpers, answered as JSON:
 
@@ -224,26 +224,6 @@ access log shows it with status `499`. A call ERiC has already started runs to t
 Without [API tokens or client certificates](#securing-it), anyone who reaches eric-rest can send data sets under
 the operator's manufacturer ID.
 
-### Deprecated routes
-
-The routes of 1.0 keep working until 2.0 and answer as they did. Each answer carries `Deprecation: @1796601600` (the date they were deprecated) and a
-`Link` header with `rel="successor-version"` naming the route to move to.
-
-| Deprecated                               | Use instead                                                                       |
-|------------------------------------------|-----------------------------------------------------------------------------------|
-| `POST /process`                          | `POST /data-sets/validate`, or `POST /data-sets/send` with `send`'s fields at top |
-| `POST /check`                            | `POST /identifiers/check`                                                         |
-| `POST /tax-numbers`                      | `POST /tax-numbers/convert`                                                       |
-| `GET /tax-offices/states`                | `GET /states`                                                                     |
-| `GET /tax-offices?state=28`              | `GET /states/28/tax-offices`                                                      |
-| `GET /tax-offices?test=true`             | `GET /test-tax-offices`                                                           |
-| `GET /selection-lists/{dataTypeVersion}` | `GET /data-types/{dataTypeVersion}/selection-lists`                               |
-| `POST /certificate`                      | `POST /certificates/inspect`                                                      |
-| `POST /decrypt`                          | `POST /data-retrieval/decrypt`                                                    |
-
-`/process` answers `200` whatever ERiC said, with `ok: false` when it turned the data set down, where the
-`/data-sets` routes answer `422`. `dataTypeVersion` is optional on `/process` too.
-
 ### Errors
 
 Every error answer is a JSON object with the fields of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (Problem
@@ -256,13 +236,11 @@ Details), plus the request's ID and, when ERiC returned one, its return code:
   "status": 422,
   "detail": "Ungültige Steuernummer.",
   "requestId": "3W4WGIZ4JOONEPD245TX5YCNL5",
-  "error": "Ungültige Steuernummer.",
   "code": 610001034
 }
 ```
 
-The content type stays `application/json`. `error` repeats `detail` for older clients; it is deprecated and goes away
-in 2.0. Plain HTTP errors (a malformed request, an unknown endpoint, a body over the limit, a failure of the service
+The content type is `application/problem+json`. Plain HTTP errors (a malformed request, an unknown endpoint, a body over the limit, a failure of the service
 itself) have the `type` `about:blank` and the HTTP status text as `title`. The others:
 
 #### error-rejected
@@ -282,7 +260,6 @@ sending it again.
   "status": 422,
   "detail": "Fehler während der Plausibilitätsprüfung, Datensatz nicht plausibel.",
   "requestId": "3W4WGIZ4JOONEPD245TX5YCNL5",
-  "error": "Fehler während der Plausibilitätsprüfung, Datensatz nicht plausibel.",
   "code": 610001002,
   "findings": [
     {"severity": "error", "text": "Der Datensatz enthält keinen Zeitraum.", "payloadTicket": "1"}
@@ -297,12 +274,11 @@ sending it again.
 
 #### error-testmerker-missing
 
-`400`: the data set to send has no Testmerker, but `live` (`send.live` on `/process`) is not set; set it to file a
-real return.
+`400`: the data set to send has no Testmerker, but `live` is not set; set it to file a real return.
 
 #### error-testmerker-present
 
-`400`: `live` (`send.live` on `/process`) is set, but the data set still has a Testmerker.
+`400`: `live` is set, but the data set still has a Testmerker.
 
 ## Packages
 
