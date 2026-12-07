@@ -33,16 +33,21 @@ Checked, nothing needed.
 Run against the published 2.0.0 image with the test manufacturer ID, as `RELEASING.md` allows. Tests use fakes;
 nothing here was run against a real ERiC.
 
-- [ ] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:2.0.0` starts and
+- [x] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:2.0.0` starts and
       logs `listening` on `:8080`. With `-e ERIC_REST_LISTEN=:9000` added it still listens on `:8080` and logs no
       warning about the old name.
-- [ ] `POST /process`, `POST /check` and `GET /tax-offices?state=28` answer `404` with
+      Verified 2026-12-07 on `2.0.0` (amd64): `listening` on `:8080` with `version: v2.0.0`; with `ERIC_REST_LISTEN=:9000` still `:8080`, no warning.
+- [x] `POST /process`, `POST /check` and `GET /tax-offices?state=28` answer `404` with
       `Content-Type: application/problem+json` and a body without `error`.
-- [ ] `POST /data-sets/validate` with a broken test data set answers `422`, `Content-Type: application/problem+json`,
+      Verified: all three `404`, `application/problem+json`, `{"type":"about:blank",…,"detail":"no such endpoint"}` without `error`.
+- [x] `POST /data-sets/validate` with a broken test data set answers `422`, `Content-Type: application/problem+json`,
       with `findings` and no `error`.
-- [ ] `GET /metrics` after that call lists `eric_rest_data_set_results_total{code="…"}` and no
+      Verified with the own manufacturer ID (74931 is blocked by ERiC): `422`, `application/problem+json`, no `error`; `TestValidateReportsFindings` of the e2e suite got an `error` finding.
+- [x] `GET /metrics` after that call lists `eric_rest_data_set_results_total{code="…"}` and no
       `eric_rest_eric_process_results_total`.
-- [ ] `GET /openapi.yaml` has none of the removed paths and no `deprecated: true`.
+      Verified: `eric_rest_data_set_results_total{code="0"}`, `{code="610001002"}` and others; no `eric_rest_eric_process_results_total`.
+- [x] `GET /openapi.yaml` has none of the removed paths and no `deprecated: true`.
+      Verified: none of the removed paths, no `deprecated: true`. The e2e suite (all but the ELSTER send) passed against `2.0.0` too.
 
 ## Backfills & migrations
 
