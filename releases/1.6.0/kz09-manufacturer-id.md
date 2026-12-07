@@ -26,11 +26,14 @@ Checked, nothing needed.
 Needs the operator's own manufacturer ID (`74931` is refused by ERiC) and ERiC's test certificate from
 `docker buildx build --target testdata --output type=local,dest=e2e/testdata .`.
 
-- [ ] Start the published `X.Y.Z-company-slim` image with the own manufacturer ID and run
+- [x] Start the published `X.Y.Z-company-slim` image with the own manufacturer ID and run
       `ERIC_E2E_URL=http://localhost:8080 ERIC_E2E_MANUFACTURER_ID=<id> go test -tags e2e -count=1 -v ./e2e` from the
       release's tag. Pass: every test passes, `TestLStA` runs instead of skipping, and `TestSend` gets server code
       `0`. A fail in `TestValidate`, `TestSend` or `TestKz09IsInsertedWhereMissing` with "Kennziffer 09" or
       "unterscheiden sich" means Kz09 was not rewritten: look at `withKz09` in `internal/server/manufacturer.go`.
+      Verified 2026-12-07 on `1.6.0-company-slim` with the own manufacturer ID: 18 of 18 pass, `TestLStA` ran.
+      `TestSend` was skipped locally (sending to ELSTER needs the user, RELEASING.md); the `e2e` workflow on the cut
+      commit `07fbabb` ran it against ELSTER and passed.
 
 ## Backfills & migrations
 
