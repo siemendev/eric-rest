@@ -1,0 +1,55 @@
+name: e2e
+on:
+  push:
+    branches: [main, "*.x"]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  enabled:
+    runs-on: ubuntu-24.04
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - id: check
+        run: echo "enabled=${{ secrets.ERIC_MANUFACTURER_ID != '' }}" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    needs: enabled
+    if: needs.enabled.outputs.enabled == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      ERIC_E2E_MANUFACTURER_ID: ${{ secrets.ERIC_MANUFACTURER_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          tags: eric-rest:e2e
+          cache-from: type=gha
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: testdata
+          outputs: type=local,dest=e2e/testdata
+          cache-from: type=gha
+      - name: Start eric-rest
+        run: |
+          docker run -d --name eric-rest -p 127.0.0.1:8080:8080 -e ERIC_MANUFACTURER_ID="$ERIC_E2E_MANUFACTURER_ID" eric-rest:e2e
+          for i in $(seq 60); do curl -fsS -o /dev/null localhost:8080/healthz && exit 0; sleep 1; done
+          docker logs eric-rest; exit 1
+      - name: Test against ERiC and ELSTER
+        run: go test -tags e2e -count=1 -v ./e2e
+      - if: failure()
+        run: docker logs eric-rest 2>&1 | grep -v '"level":"INFO"' | tail -200
