@@ -26,21 +26,22 @@ A Helm chart released with every version on `oci://ghcr.io/siemendev/charts/eric
 
 ## After the release — required
 
-- [ ] The first push creates the package `charts/eric-rest` on ghcr.io. A new GHCR package can start out private,
+- [x] The first push creates the package `charts/eric-rest` on ghcr.io. A new GHCR package can start out private,
   and then `helm install oci://ghcr.io/siemendev/charts/eric-rest` fails for everyone with an authentication error.
   Check without logging in: `helm registry logout ghcr.io; helm show chart oci://ghcr.io/siemendev/charts/eric-rest --version X.Y.Z`.
   If that fails, the package's visibility has to be set to public under the package settings on GitHub
   (Packages → charts/eric-rest → Package settings → Change visibility) and linked to the repository — a repository
-  setting, so the user does it.
+  setting, so the user does it. — Public already: anonymous `helm show chart` of 1.5.0 and 1.5.1 works.
 
 ## Verification
 
-- [ ] `helm show chart oci://ghcr.io/siemendev/charts/eric-rest --version X.Y.Z` without being logged in shows
-  `version: X.Y.Z` and `appVersion: X.Y.Z`.
-- [ ] `gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes. Not
+- [x] `helm show chart oci://ghcr.io/siemendev/charts/eric-rest --version X.Y.Z` without being logged in shows
+  `version: X.Y.Z` and `appVersion: X.Y.Z`. — 1.5.1: version and appVersion 1.5.1, without login.
+- [x] `gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes. Not
   measured before: the attestation of a Helm OCI artifact was never tried in this repository. If it fails, look at
-  the `chart` job's digest step first (it greps the digest out of `helm push`'s output).
-- [ ] The released chart installs and answers in a local kind cluster (local Docker test surface):
+  the `chart` job's digest step first (it greps the digest out of `helm push`'s output). — Failed for 1.5.0
+  (missing Docker login, fixed in #23); passes for 1.5.1.
+- [x] The released chart installs and answers in a local kind cluster (local Docker test surface):
 
   ```bash
   kind create cluster --name eric-rest-release --wait 120s
@@ -51,7 +52,8 @@ A Helm chart released with every version on `oci://ghcr.io/siemendev/charts/eric
   ```
 
   Pass: `helm test` reports `Phase: Succeeded`, and the pod runs `ghcr.io/siemendev/eric-rest:X.Y.Z-small-business-slim`.
-- [ ] The GitHub release text has the "Helm chart:" line with the version.
+  — 1.5.1 in kind: deployed, `helm test` Succeeded, pods run `eric-rest:1.5.1-small-business-slim`.
+- [x] The GitHub release text has the "Helm chart:" line with the version. — v1.5.1 has it, with `--version 1.5.1`.
 
 ## Backfills & migrations
 

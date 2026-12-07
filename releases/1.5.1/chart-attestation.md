@@ -24,9 +24,9 @@ works).
 
 ## Verification
 
-- [ ] The release workflow's `chart` job is green, and
-  `gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes.
-- [ ] `gh release view vX.Y.Z` exists and its text starts with the changelog section.
+- [x] The release workflow's `chart` job is green, and
+  `gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes. — run 47824474751 green; attestation verify exits 0.
+- [x] `gh release view vX.Y.Z` exists and its text starts with the changelog section. — latest, 10 assets, text starts with the 1.5.1 section.
 
 ## Backfills & migrations
 
