@@ -204,7 +204,7 @@ the operator's manufacturer ID.
 
 ### Deprecated routes
 
-The routes of 1.0 keep working until 2.0 and answer as they did. Each answer carries `Deprecation: true` and a
+The routes of 1.0 keep working until 2.0 and answer as they did. Each answer carries `Deprecation: @1796601600` (the date they were deprecated) and a
 `Link` header with `rel="successor-version"` naming the route to move to.
 
 | Deprecated                               | Use instead                                                                       |

@@ -42,6 +42,9 @@ func successors(r *http.Request, pattern string) []string {
 	return nil
 }
 
+// deprecatedSince is 2026-12-07, when the 1.0 routes got their successors, as an RFC 9745 date.
+const deprecatedSince = "@1796601600"
+
 // deprecate marks the answer to a deprecated route as such (RFC 9745) and links its successors (RFC 8594).
 func (s *Server) deprecate(w http.ResponseWriter, r *http.Request, pattern string) {
 	next := successors(r, pattern)
@@ -52,7 +55,7 @@ func (s *Server) deprecate(w http.ResponseWriter, r *http.Request, pattern strin
 	for i, n := range next {
 		links[i] = "<" + n + `>; rel="successor-version"`
 	}
-	w.Header().Set("Deprecation", "true")
+	w.Header().Set("Deprecation", deprecatedSince)
 	w.Header().Set("Link", strings.Join(links, ", "))
 	s.log(r.Context()).Debug("deprecated route", "route", pattern, "successor", next[0])
 }

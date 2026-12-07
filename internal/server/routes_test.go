@@ -330,7 +330,7 @@ func TestDeprecatedRoutesNameTheirSuccessors(t *testing.T) {
 			s, log := logged(&fakeERiC{}, slog.LevelDebug)
 			s.TmpDir = t.TempDir()
 			_, h, _ := raw(t, s, c.method, c.path, c.body)
-			if h.Get("Deprecation") != "true" || h.Get("Link") != c.link {
+			if h.Get("Deprecation") != "@1796601600" || h.Get("Link") != c.link {
 				t.Errorf("Deprecation %q, Link %q", h.Get("Deprecation"), h.Get("Link"))
 			}
 			if !strings.Contains(log.String(), `"msg":"deprecated route"`) {
