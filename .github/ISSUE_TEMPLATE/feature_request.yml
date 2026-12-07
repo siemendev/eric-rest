@@ -1,0 +1,16 @@
+name: Feature request
+description: Something eric-rest should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The use case, not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How eric-rest could help
+      description: An endpoint, an option, a package with other forms, …

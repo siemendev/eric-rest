@@ -1,5 +1,10 @@
 # eric-rest
 
+[![ci](https://github.com/siemendev/eric-rest/actions/workflows/ci.yaml/badge.svg)](https://github.com/siemendev/eric-rest/actions/workflows/ci.yaml)
+[![Release](https://img.shields.io/github/v/release/siemendev/eric-rest)](https://github.com/siemendev/eric-rest/releases/latest)
+[![Go Report Card](https://goreportcard.com/badge/github.com/siemendev/eric-rest)](https://goreportcard.com/report/github.com/siemendev/eric-rest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 A small HTTP service with an OpenAPI contract around ERiC, the C library the German tax administration provides
 for submitting tax data to ELSTER. Your application talks JSON over HTTP; eric-rest validates the data set,
 prints it as PDF if asked, and sends it.
@@ -33,7 +38,8 @@ curl -s localhost:8080/openapi.yaml
 
 Binary (Linux x86-64): download `eric-rest_<version>_<package>_linux_amd64.tar.gz` from the
 [releases](https://github.com/siemendev/eric-rest/releases); it contains the binary, the ERiC libraries in `lib/`
-and ERiC's licence.
+and ERiC's licence. Every file and image carries a build provenance attestation; see
+[Verifying a release](SECURITY.md#verifying-a-release).
 
 ```bash
 tar xzf eric-rest_*_small-business_linux_amd64.tar.gz && cd eric-rest_*_small-business_linux_amd64
@@ -130,14 +136,19 @@ for the coming year arrive with the autumn release. To move to a new ERiC, set `
 
 ```bash
 go test ./...
+golangci-lint run
 go generate ./...   # after changing api/openapi.yaml
 docker buildx build --target bundle --output type=local,dest=dist .
 ```
 
-Releases are built by GitHub Actions from a `v*` tag: the tarball, and the multi-arch image on
-`ghcr.io/siemendev/eric-rest`.
+Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for reporting
+vulnerabilities. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
+
+Releases are built by GitHub Actions from a `v*` tag: the tarballs, and the multi-arch images on
+`ghcr.io/siemendev/eric-rest`, each with a build provenance attestation and the images with an SBOM. How a release
+is cut is in [RELEASING.md](RELEASING.md).
 
 ## Licence
 
-eric-rest's code is MIT licensed ([LICENSE](LICENSE)). ERiC is not part of that licence; see above.
-eric-rest is not affiliated with or endorsed by the tax administration.
+eric-rest's code is MIT licensed ([LICENSE](LICENSE)). ERiC is not part of that licence; see above and
+[NOTICE](NOTICE). eric-rest is not affiliated with or endorsed by the tax administration.

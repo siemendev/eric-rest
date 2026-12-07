@@ -1,0 +1,40 @@
+name: Bug report
+description: eric-rest does something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Never paste certificates, PINs or real tax data. Shorten data sets to what reproduces the problem and use a
+        Testmerker.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The answer of `GET /version`, or the image tag.
+    validations:
+      required: true
+  - type: dropdown
+    id: form
+    attributes:
+      label: How you run it
+      options:
+        - Docker on linux/amd64
+        - Docker on linux/arm64
+        - Release tarball
+        - Own build
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The request (endpoint and body), the answer you got and the one you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: eric-rest's output and, if relevant, ERiC's log from the log directory.
+      render: text

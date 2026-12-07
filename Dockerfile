@@ -65,7 +65,7 @@ RUN GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -I 
 FROM scratch AS bundle
 COPY --from=eric /out/ /
 COPY --from=build /out/eric-rest /eric-rest
-COPY LICENSE README.md /
+COPY LICENSE NOTICE README.md /
 
 FROM --platform=$BUILDPLATFORM debian:trixie-slim AS qemu
 RUN dpkg --add-architecture arm64 && apt-get update \
