@@ -3,6 +3,35 @@
 What changed in each release of eric-rest. The newest release is at the top; every section is also the text of
 its [GitHub release](https://github.com/siemendev/eric-rest/releases).
 
+## 1.5.1 (2026-12-07)
+
+The release of 1.5.0 stopped before its GitHub release was published. 1.5.1 is the same release, with the Helm
+chart's build provenance attestation; use it instead of 1.5.0. What is new since 1.4.0 is under 1.5.0 below: a Helm
+chart and ready-made deployment setups.
+
+### Fixed
+
+- The release workflow attests the Helm chart again. 1.5.0's images and chart are published, but without a GitHub
+  release and without an attestation for the chart.
+
+## 1.5.0 (2026-12-07)
+
+A Helm chart for Kubernetes, released with every version from now on, and ready-made setups for the common
+platforms. The service itself is unchanged.
+
+### Added
+
+**Helm chart.** eric-rest now comes with a Helm chart, released with every version:
+`helm install eric-rest oci://ghcr.io/siemendev/charts/eric-rest --set manufacturerId=12345`. It sets up two
+replicas with probes, a read-only file system and a PodDisruptionBudget, and takes API tokens, TLS and client
+certificates from Secrets; network policy, a ServiceMonitor and autoscaling on ERiC's queue are one value away. See
+[deploy/](https://github.com/siemendev/eric-rest/tree/main/deploy#readme).
+
+- Ready-made setups for Kubernetes without Helm (a Kustomize base), Docker Compose, Google Cloud Run, Azure
+  Container Apps and AWS in [deploy/](https://github.com/siemendev/eric-rest/tree/main/deploy#readme), with the
+  one setting that matters on serverless platforms: a low concurrency per instance, since ERiC handles one call at
+  a time.
+
 ## 1.4.0 (2026-12-07)
 
 A big round of API and operations improvements: data set answers come as JSON, errors follow RFC 9457, a

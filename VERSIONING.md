@@ -2,7 +2,7 @@
 
 eric-rest follows [semantic versioning](https://semver.org). Within a major version every release is backwards
 compatible: a setup that works with `1.0.0` keeps working with every later `1.y.z`. Anything that would break it
-waits for the next major version, and every major version comes with an `UPGRADING-X.0.md` that says what to
+waits for the next major version, and every major version comes with an `UPGRADING-vX.md` that says what to
 change.
 
 ## What the promise covers
@@ -16,9 +16,11 @@ Compatible means a client, a configuration or a deployment that works today work
 | Log record fields (`level`, `msg`, `logger`, …)                                                                         | The Go packages; everything is `internal`, the module is not a library                       |
 | Image and tarball names, tags and layout, the binary's name, the port, the user the image runs as                       | Which tax years `-slim` keeps; it moves on by documented design (`ERIC_FROM_YEAR`)            |
 | Which forms a package carries                                                                                           | Behaviour that contradicted the documentation; fixing it is a bug fix                        |
+| The Helm chart's name and location, its values, their defaults and what they do, the names and selector labels of what it creates | Other details of the rendered manifests, such as labels, annotations and probe timings; the examples in `deploy/` |
 
 Allowed in a minor release: new endpoints, new optional request fields and parameters, new response fields, new
-values in a response's enumeration, new options whose default keeps today's behaviour, new packages and variants.
+values in a response's enumeration, new options whose default keeps today's behaviour, new packages and variants,
+new chart values whose default keeps today's behaviour.
 Clients have to ignore response fields and values they don't know.
 
 Breaking, so only in a major release: removing or renaming an endpoint, field, option, package or image tag;
@@ -106,12 +108,12 @@ the pull request that introduces the deprecation or the break, like the debrief.
    `releases/next/` only holds what is new in the major version.
 2. No file in `upgrading/<N+1>.0/` has `status: deprecated`: either the clean-up is merged, or the entry moves to
    `upgrading/<N+2>.0/` and the old way stays for one more major version.
-3. Write `UPGRADING-<N+1>.0.md` in the root from the entries: a short introduction, then one section per area with
+3. Write `UPGRADING-v<N+1>.md` in the root from the entries: a short introduction, then one section per area with
    the entries' text. For a deprecation, name the release that brought it
    (`git tag --sort=v:refname --contains $(git log --diff-filter=A --format=%H -1 -- upgrading/<N+1>.0/<theme>.md) | head -1`), so
    readers know from which version on they can switch ahead of the upgrade. Delete `upgrading/<N+1>.0/`. Both are
    part of the cut commit.
-4. The changelog section of the major version links `UPGRADING-<N+1>.0.md` under `### Upgrading`.
+4. The changelog section of the major version links `UPGRADING-v<N+1>.md` under `### Upgrading`.
 
 After the tag, create the branch of the new major version from it (`git branch N+1.x vN+1.0.0`, push it, give it
 the branch rules of the other version branches) and make it the repository's default branch. `main` is now the

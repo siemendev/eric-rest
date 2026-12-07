@@ -12,7 +12,7 @@ everything that is specific to this project. Keep the section headings — the s
     `RELEASE.md` (frontmatter `status: in-flight | open | closed`, `announced: no | <announcement name> | n/a`,
     the outcome) plus the theme files it shipped. Releases up to 1.2.0 predate the process and have no directory.
 - **Upgrade entries:** `upgrading/<major>.0/<theme>.md`, one per breaking change of the next major version, and
-  `UPGRADING-<major>.0.md` in the root, written from them when that major version is cut (see
+  `UPGRADING-v<major>.md` in the root, written from them when that major version is cut (see
   [VERSIONING.md](VERSIONING.md)).
 - **Announcement archive:** `releases/announcements/` — one file per post: the text exactly as posted, the first
   draft, and what moved between them.
@@ -59,7 +59,7 @@ with their feature branch's pull request.
   equal to its origin (`git fetch && git status`).
 - CI on that branch is green: `gh run list --workflow ci --branch <branch> --limit 1`.
 - A major version from `main`: the steps of Releasing a major version in VERSIONING.md are done — `N.x` has
-  nothing waiting and is merged up, no upgrade entry is still `deprecated`, and `UPGRADING-<major>.0.md` is in the
+  nothing waiting and is merged up, no upgrade entry is still `deprecated`, and `UPGRADING-v<major>.md` is in the
   cut.
 - `CHANGELOG.md` carries the section `## X.Y.Z (YYYY-MM-DD)` written in step 5a; the release workflow fails before
   it builds anything if the section is missing.
@@ -71,7 +71,8 @@ with their feature branch's pull request.
    `git tag -a vX.Y.Z -m vX.Y.Z <cut commit> && git push origin vX.Y.Z`.
 3. Watch the release workflow until it ends: `gh run watch $(gh run list --workflow release --limit 1 --json databaseId -q '.[0].databaseId') --exit-status`.
    It runs the tests and the changelog check, builds a tarball and a multi-arch image per package and variant (with and without `-slim`), attests them,
-   starts every image on amd64 and arm64, and publishes the GitHub release. A failed job is the gate: report it,
+   starts every image on amd64 and arm64, pushes the Helm chart with the release's version, attests it, and publishes
+   the GitHub release. A failed job is the gate: report it,
    fix it in a new pull request, and release the fix as the next patch version — never move or delete the tag.
 4. A release from `N.x`: open the merge-up pull request to the next branch up, as far as `main`.
 5. A major version: create `<major>.x` from the tag and push it
@@ -87,6 +88,9 @@ with their feature branch's pull request.
   `:X` has the same digest; so does `:latest` when this is the highest version released. `:X.Y.Z-slim` and `:X-slim`
   share one too, and `:slim` when it is the highest.
 - `gh attestation verify oci://ghcr.io/siemendev/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes.
+- `helm show chart oci://ghcr.io/siemendev/charts/eric-rest --version X.Y.Z` shows `appVersion: X.Y.Z`, without
+  logging in to ghcr.io, and `gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:X.Y.Z --repo siemendev/eric-rest`
+  passes.
 
 ### Rollback notes
 
@@ -103,8 +107,8 @@ longer latest) and say why in its text; re-tag `latest` only by publishing the n
 
 ## Autonomy on production
 
-"Production" is what a release publishes: the GitHub release, the images on `ghcr.io/siemendev/eric-rest` and the
-tarballs. eric-rest runs nowhere on our side; people run it themselves.
+"Production" is what a release publishes: the GitHub release, the images on `ghcr.io/siemendev/eric-rest`, the
+Helm chart on `ghcr.io/siemendev/charts/eric-rest` and the tarballs. eric-rest runs nowhere on our side; people run it themselves.
 
 **Allowed without asking:**
 
@@ -150,7 +154,7 @@ Additions for this project:
 
 - On `N.x` nothing claims `major`. A deprecation is a `Need to know` marked `action`: what is deprecated, what
   to use instead, and that it goes in the next major version. Its pull request adds the upgrade entry.
-- On `main`, a removal or other break is a `Need to know` marked `breaking` that points to `UPGRADING-<major>.0.md`,
+- On `main`, a removal or other break is a `Need to know` marked `breaking` that points to `UPGRADING-v<major>.md`,
   and its pull request adds or updates the upgrade entry.
 
 - A change to `api/openapi.yaml` says in `Users notice` which endpoints or fields changed; a removed or renamed one
@@ -176,7 +180,7 @@ Additions for this project:
   - `Upgrading` holds only what a user has to do with this release to keep their setup working.
   - Something to move away from before the next major version goes under `Deprecated`, with what to use instead.
   - `Security` is for fixed vulnerabilities; a security feature is `Added`.
-  - A major version's `### Upgrading` links its `UPGRADING-<major>.0.md`.
+  - A major version's `### Upgrading` links its `UPGRADING-v<major>.md`.
 - **Build:** none.
 
 ## Announcements

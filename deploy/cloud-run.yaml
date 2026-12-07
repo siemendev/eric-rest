@@ -1,0 +1,39 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: eric-rest
+  annotations:
+    run.googleapis.com/ingress: internal
+    run.googleapis.com/invoker-iam-disabled: "true"
+spec:
+  template:
+    metadata:
+      annotations:
+        run.googleapis.com/execution-environment: gen2
+        run.googleapis.com/startup-cpu-boost: "true"
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "10"
+    spec:
+      containerConcurrency: 2
+      timeoutSeconds: 300
+      containers:
+        - image: REGION-docker.pkg.dev/PROJECT/eric-rest/eric-rest:1-small-business-slim
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ERIC_MANUFACTURER_ID
+              value: "12345"
+            - name: ERIC_API_TOKENS
+              valueFrom:
+                secretKeyRef:
+                  name: eric-rest-tokens
+                  key: latest
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          startupProbe:
+            httpGet:
+              path: /healthz
+            periodSeconds: 1
+            failureThreshold: 30

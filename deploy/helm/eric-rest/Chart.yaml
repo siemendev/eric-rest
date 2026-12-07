@@ -1,0 +1,17 @@
+apiVersion: v2
+name: eric-rest
+description: HTTP API with an OpenAPI contract for ERiC, the ELSTER library
+type: application
+# Released with eric-rest itself: the release workflow sets both to the release's version.
+version: 0.0.0
+appVersion: ""
+kubeVersion: ">=1.30.0-0"
+home: https://github.com/siemendev/eric-rest
+sources:
+  - https://github.com/siemendev/eric-rest
+keywords:
+  - elster
+  - eric
+  - tax
+annotations:
+  org.opencontainers.image.licenses: MIT

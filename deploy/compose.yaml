@@ -1,0 +1,22 @@
+services:
+  eric-rest:
+    image: ghcr.io/siemendev/eric-rest:1-small-business
+    restart: unless-stopped
+    environment:
+      ERIC_MANUFACTURER_ID: "12345"
+      ERIC_API_TOKENS_FILE: /run/secrets/eric-rest-tokens
+    secrets:
+      - eric-rest-tokens
+    ports:
+      - 127.0.0.1:8080:8080
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 45s
+
+secrets:
+  eric-rest-tokens:
+    file: ./eric-rest-tokens

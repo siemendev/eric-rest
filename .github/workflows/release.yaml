@@ -11,6 +11,7 @@ permissions:
 
 env:
   IMAGE: ghcr.io/${{ github.repository }}
+  CHARTS: ghcr.io/${{ github.repository_owner }}/charts
 
 jobs:
   test:
@@ -151,8 +152,35 @@ jobs:
         env:
           PACKAGE: ${{ matrix.package }}${{ matrix.slim && '-slim' || '' }}
 
+  chart:
+    needs: smoke
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package and push the chart
+        id: push
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "$TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm lint deploy/helm/eric-rest --strict --set manufacturerId=74931
+          helm package deploy/helm/eric-rest --version "$version" --app-version "$version" -d dist
+          helm push "dist/eric-rest-$version.tgz" "oci://$CHARTS" 2>&1 | tee push.log
+          echo "digest=$(grep -o 'sha256:[0-9a-f]\{64\}' push.log | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ${{ env.CHARTS }}/eric-rest
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: true
+
   release:
-    needs: [test, bundle, smoke]
+    needs: [test, bundle, smoke, chart]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -193,8 +221,12 @@ jobs:
               echo "This release maintains an earlier major version; \`latest\` and \`slim\` stay on the newest one."
             fi
             echo
+            echo "Helm chart: \`helm install eric-rest oci://${CHARTS}/eric-rest --version ${version} --set manufacturerId=<yours>\`;"
+            echo "see [deploy/](https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}/deploy) for the chart's options and other platforms."
+            echo
             echo "Every image and file carries a build provenance attestation: \`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`,"
-            echo "or \`gh attestation verify oci://${IMAGE}:${version} --repo ${GITHUB_REPOSITORY}\`."
+            echo "\`gh attestation verify oci://${IMAGE}:${version} --repo ${GITHUB_REPOSITORY}\`"
+            echo "or \`gh attestation verify oci://${CHARTS}/eric-rest:${version} --repo ${GITHUB_REPOSITORY}\`."
           } > notes.md
           gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes \
             --notes-file notes.md --latest="$LATEST"
