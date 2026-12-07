@@ -7,7 +7,8 @@
 //	--manufacturer-id  ERIC_MANUFACTURER_ID  your Hersteller-ID (required)
 //	--listen           ERIC_REST_LISTEN      listen address (:8080)
 //	--lib-dir          ERIC_LIB_DIR          ERiC's lib directory (lib next to the executable)
-//	--log-dir          ERIC_LOG_DIR          ERiC's log directory (eric-rest in the temp directory)
+//	--log-level        ERIC_LOG_LEVEL        lowest level of ERiC's log: trace, debug, info, warn or error (info)
+//	--log-dir          ERIC_LOG_DIR          write ERiC's log to eric.log in this directory instead (unset)
 package main
 
 import (
@@ -60,12 +61,22 @@ func ericPackage(libDir string) string {
 	return strings.TrimSpace(string(b))
 }
 
+func parseLevel(s string) (slog.Level, error) {
+	if strings.EqualFold(s, "trace") {
+		return eric.TraceLevel, nil
+	}
+	var l slog.Level
+	err := l.UnmarshalText([]byte(s))
+	return l, err
+}
+
 func main() {
 	fs := flag.NewFlagSet("eric-rest", flag.ExitOnError)
 	id := fs.String("manufacturer-id", env("ERIC_MANUFACTURER_ID", ""), "your ELSTER manufacturer ID (Hersteller-ID), env ERIC_MANUFACTURER_ID")
 	listen := fs.String("listen", env("ERIC_REST_LISTEN", ":8080"), "listen address, env ERIC_REST_LISTEN")
 	libDir := fs.String("lib-dir", env("ERIC_LIB_DIR", defaultLibDir()), "directory with libericapi.so and plugins/, env ERIC_LIB_DIR")
-	logDir := fs.String("log-dir", env("ERIC_LOG_DIR", filepath.Join(os.TempDir(), "eric-rest")), "ERiC's log directory, env ERIC_LOG_DIR")
+	logLevel := fs.String("log-level", env("ERIC_LOG_LEVEL", "info"), "lowest level of ERiC's log (trace, debug, info, warn, error), env ERIC_LOG_LEVEL")
+	logDir := fs.String("log-dir", env("ERIC_LOG_DIR", ""), "write ERiC's log to eric.log in this directory instead of the service log, env ERIC_LOG_DIR")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	_ = fs.Parse(os.Args[1:])
 
@@ -79,11 +90,19 @@ func main() {
 		log.Error("a manufacturer ID (Hersteller-ID, five digits) is required: --manufacturer-id or ERIC_MANUFACTURER_ID")
 		os.Exit(2)
 	}
-	if err := os.MkdirAll(*logDir, 0o700); err != nil {
-		log.Error("log dir", "err", err)
-		os.Exit(1)
+	ericLevel, err := parseLevel(*logLevel)
+	if err != nil {
+		log.Error("log level", "err", err)
+		os.Exit(2)
 	}
-	lib, err := eric.Open(*libDir, *logDir)
+	if *logDir != "" {
+		if err := os.MkdirAll(*logDir, 0o700); err != nil {
+			log.Error("log dir", "err", err)
+			os.Exit(1)
+		}
+	}
+	ericLog := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: ericLevel})).With("logger", "eric")
+	lib, err := eric.Open(*libDir, *logDir, ericLog)
 	if err != nil {
 		log.Error("open ERiC", "dir", *libDir, "err", err)
 		os.Exit(1)
