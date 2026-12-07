@@ -316,7 +316,7 @@ erhöht.
 ## Versionen
 
 eric-rest folgt Semantic Versioning und bleibt innerhalb einer Major-Version abwärtskompatibel; was das umfasst,
-steht in [VERSIONING.md](VERSIONING.md). Zu jeder Major-Version gibt es eine `UPGRADING-X.0.md`, die sagt, was zu
+steht in [VERSIONING.md](VERSIONING.md). Zu jeder Major-Version gibt es eine `UPGRADING-vX.md`, die sagt, was zu
 ändern ist. Gepflegt: `1.x`.
 
 ## Entwicklung

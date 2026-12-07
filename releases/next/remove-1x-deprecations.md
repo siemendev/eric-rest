@@ -14,7 +14,7 @@ alias. Error answers become `application/problem+json`, and the data set metric 
 
 ## Pre-release
 
-- [ ] `UPGRADING-2.0.md` is written from `upgrading/2.0/` in the cut commit (VERSIONING.md, Releasing a major
+- [ ] `UPGRADING-v2.md` is written from `upgrading/2.0/` in the cut commit (VERSIONING.md, Releasing a major
       version). It holds four entries from this change: `v1-routes`, `error-field`, `eric-rest-listen` and
       `data-set-results-metric`. Why: the `Need to know` entries below point to it; without it 2.0's users have no
       upgrade guide.
@@ -65,16 +65,16 @@ No backfill: the service keeps no state.
   successors (`/data-sets/validate` and `/data-sets/send`, `/identifiers/check`, `/tax-numbers/convert`, `/states`,
   `/states/{state}/tax-offices`, `/test-tax-offices`, `/data-types/{dataTypeVersion}/selection-lists`,
   `/certificates/inspect`, `/data-retrieval/decrypt`); a rejected data set is a `422` instead of `ok: false`. See
-  `UPGRADING-2.0.md`.
+  `UPGRADING-v2.md`.
   Affects: clients that still call a 1.0 route
 - `breaking` — Error answers no longer carry `error` and are sent as `application/problem+json`. Read `detail`. See
-  `UPGRADING-2.0.md`.
+  `UPGRADING-v2.md`.
   Affects: clients that read `error` or check for `application/json` on error answers
-- `breaking` — `ERIC_REST_LISTEN` is no longer read; set `ERIC_LISTEN` (or `--listen`). See `UPGRADING-2.0.md`.
+- `breaking` — `ERIC_REST_LISTEN` is no longer read; set `ERIC_LISTEN` (or `--listen`). See `UPGRADING-v2.md`.
   Affects: setups that set ERIC_REST_LISTEN
   Area: operations
 - `breaking` — The metric `eric_rest_eric_process_results_total` is now `eric_rest_data_set_results_total`, same
-  labels. Rename it in dashboards and alerts. See `UPGRADING-2.0.md`.
+  labels. Rename it in dashboards and alerts. See `UPGRADING-v2.md`.
   Affects: setups that scrape /metrics and use that metric
   Area: operations
 
