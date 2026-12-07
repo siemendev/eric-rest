@@ -1,7 +1,7 @@
 name: pages
 on:
   push:
-    branches: [main]
+    branches: [main, "*.x"]
     paths: [site/**, api/openapi.yaml, .github/workflows/pages.yaml]
   pull_request:
     paths: [site/**, api/openapi.yaml, .github/workflows/pages.yaml]
@@ -35,7 +35,7 @@ jobs:
           path: _site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
     needs: build
     runs-on: ubuntu-24.04
     permissions:
