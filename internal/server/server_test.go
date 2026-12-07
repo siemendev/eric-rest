@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -22,7 +24,10 @@ type fakeERiC struct {
 	calls []string
 }
 
-func (f *fakeERiC) answer(call string) (string, error) {
+func (f *fakeERiC) answer(ctx context.Context, call string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	f.calls = append(f.calls, call)
 	if f.err != nil {
 		return "", f.err
@@ -31,32 +36,43 @@ func (f *fakeERiC) answer(call string) (string, error) {
 	return f.out[name], nil
 }
 
-func (f *fakeERiC) Version() (string, error) { return f.answer("Version") }
-func (f *fakeERiC) Check(kind eric.Check, value string) error {
-	_, err := f.answer(fmt.Sprintf("Check %d %s", kind, value))
+func (f *fakeERiC) Version(ctx context.Context) (string, error) { return f.answer(ctx, "Version") }
+func (f *fakeERiC) Check(ctx context.Context, kind eric.Check, value string) error {
+	_, err := f.answer(ctx, fmt.Sprintf("Check %d %s", kind, value))
 	return err
 }
-func (f *fakeERiC) FormatTaxNumber(elster string) (string, error) {
-	return f.answer("FormatTaxNumber " + elster)
+func (f *fakeERiC) FormatTaxNumber(ctx context.Context, elster string) (string, error) {
+	return f.answer(ctx, "FormatTaxNumber "+elster)
 }
-func (f *fakeERiC) ElsterTaxNumber(notice, state, taxOffice string) (string, error) {
-	return f.answer("ElsterTaxNumber " + notice + "|" + state + "|" + taxOffice)
+func (f *fakeERiC) ElsterTaxNumber(ctx context.Context, notice, state, taxOffice string) (string, error) {
+	return f.answer(ctx, "ElsterTaxNumber "+notice+"|"+state+"|"+taxOffice)
 }
-func (f *fakeERiC) TaxOfficeStates() (string, error)        { return f.answer("TaxOfficeStates") }
-func (f *fakeERiC) TaxOffices(state string) (string, error) { return f.answer("TaxOffices " + state) }
-func (f *fakeERiC) TestTaxOffices() (string, error)         { return f.answer("TestTaxOffices") }
-func (f *fakeERiC) TaxOffice(number string) (string, error) { return f.answer("TaxOffice " + number) }
-func (f *fakeERiC) SelectionLists(dataTypeVersion, field string) (string, error) {
-	return f.answer("SelectionLists " + dataTypeVersion + "|" + field)
+func (f *fakeERiC) TaxOfficeStates(ctx context.Context) (string, error) {
+	return f.answer(ctx, "TaxOfficeStates")
 }
-func (f *fakeERiC) CertificateDetails(cert eric.Certificate) (string, error) {
-	return f.answer("CertificateDetails " + string(cert.PKCS12) + "|" + cert.PIN)
+func (f *fakeERiC) TaxOffices(ctx context.Context, state string) (string, error) {
+	return f.answer(ctx, "TaxOffices "+state)
 }
-func (f *fakeERiC) Decode(cert eric.Certificate, base64 string) (string, error) {
-	return f.answer("Decode " + string(cert.PKCS12) + "|" + cert.PIN + "|" + base64)
+func (f *fakeERiC) TestTaxOffices(ctx context.Context) (string, error) {
+	return f.answer(ctx, "TestTaxOffices")
+}
+func (f *fakeERiC) TaxOffice(ctx context.Context, number string) (string, error) {
+	return f.answer(ctx, "TaxOffice "+number)
+}
+func (f *fakeERiC) SelectionLists(ctx context.Context, dataTypeVersion, field string) (string, error) {
+	return f.answer(ctx, "SelectionLists "+dataTypeVersion+"|"+field)
+}
+func (f *fakeERiC) CertificateDetails(ctx context.Context, cert eric.Certificate) (string, error) {
+	return f.answer(ctx, "CertificateDetails "+string(cert.PKCS12)+"|"+cert.PIN)
+}
+func (f *fakeERiC) Decode(ctx context.Context, cert eric.Certificate, base64 string) (string, error) {
+	return f.answer(ctx, "Decode "+string(cert.PKCS12)+"|"+cert.PIN+"|"+base64)
 }
 
-func (f *fakeERiC) Process(req eric.Request, cert *eric.Certificate) (eric.Result, error) {
+func (f *fakeERiC) Process(ctx context.Context, req eric.Request, cert *eric.Certificate) (eric.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return eric.Result{}, err
+	}
 	f.got, f.cert = &req, cert
 	return eric.Result{Code: 0, Result: "<ok/>"}, nil
 }
@@ -166,5 +182,24 @@ func TestSentDataSetCarriesTheManufacturerID(t *testing.T) {
 	post(t, f, `{"dataTypeVersion":"UStVA_2026","xml":"`+withoutMarker+`"}`)
 	if !strings.Contains(f.got.XML, "<HerstellerID>12345</HerstellerID><DatenLieferant>") {
 		t.Fatalf("xml %s", f.got.XML)
+	}
+}
+
+func TestCancelledRequestSendsNothing(t *testing.T) {
+	f := &fakeERiC{}
+	var log bytes.Buffer
+	s := &Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewJSONHandler(&log, nil))}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `","send":{"certificate":"cGZ4","pin":"123456"}}`
+	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/process", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != statusClientClosed || f.got != nil {
+		t.Fatalf("status %d, request %+v", w.Code, f.got)
+	}
+	if strings.Contains(log.String(), `"processed"`) || strings.Contains(log.String(), `"level":"ERROR"`) {
+		t.Errorf("a cancelled request is no error: %s", log.String())
 	}
 }

@@ -19,18 +19,18 @@ const maxBody = 4 << 20
 
 // ERiC is what the server needs from eric.Library.
 type ERiC interface {
-	Process(req eric.Request, cert *eric.Certificate) (eric.Result, error)
-	Version() (string, error)
-	Check(kind eric.Check, value string) error
-	FormatTaxNumber(elster string) (string, error)
-	ElsterTaxNumber(notice, state, taxOffice string) (string, error)
-	TaxOfficeStates() (string, error)
-	TaxOffices(state string) (string, error)
-	TestTaxOffices() (string, error)
-	TaxOffice(number string) (string, error)
-	SelectionLists(dataTypeVersion, field string) (string, error)
-	CertificateDetails(cert eric.Certificate) (string, error)
-	Decode(cert eric.Certificate, base64 string) (string, error)
+	Process(ctx context.Context, req eric.Request, cert *eric.Certificate) (eric.Result, error)
+	Version(ctx context.Context) (string, error)
+	Check(ctx context.Context, kind eric.Check, value string) error
+	FormatTaxNumber(ctx context.Context, elster string) (string, error)
+	ElsterTaxNumber(ctx context.Context, notice, state, taxOffice string) (string, error)
+	TaxOfficeStates(ctx context.Context) (string, error)
+	TaxOffices(ctx context.Context, state string) (string, error)
+	TestTaxOffices(ctx context.Context) (string, error)
+	TaxOffice(ctx context.Context, number string) (string, error)
+	SelectionLists(ctx context.Context, dataTypeVersion, field string) (string, error)
+	CertificateDetails(ctx context.Context, cert eric.Certificate) (string, error)
+	Decode(ctx context.Context, cert eric.Certificate, base64 string) (string, error)
 }
 
 type Server struct {
@@ -71,7 +71,7 @@ func (s *Server) Spec(context.Context, api.SpecRequestObject) (api.SpecResponseO
 	return api.Spec200ApplicationyamlResponse{Body: bytes.NewReader(api.Spec), ContentLength: int64(len(api.Spec))}, nil
 }
 
-func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
+func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
 	req := request.Body
 	if req == nil || req.DataTypeVersion == "" || req.Xml == "" {
 		return api.Process400JSONResponse{Error: "dataTypeVersion and xml are required"}, nil
@@ -112,7 +112,10 @@ func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (a
 		ereq.PDFPath = filepath.Join(dir, "return.pdf")
 	}
 
-	res, err := s.ERiC.Process(ereq, cert)
+	res, err := s.ERiC.Process(ctx, ereq, cert)
+	if ended(err) {
+		return cancelled{}, nil
+	}
 	if err != nil {
 		s.Log.Error("eric", "err", err)
 		return api.Process500JSONResponse{Error: err.Error()}, nil
