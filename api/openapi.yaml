@@ -55,7 +55,7 @@ paths:
         "413":
           $ref: "#/components/responses/TooLarge"
         "500":
-          description: ERiC could not be called, or the service has no manufacturer ID.
+          description: ERiC could not be called.
           content:
             application/json:
               schema:

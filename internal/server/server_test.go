@@ -174,19 +174,6 @@ func TestManufacturerIDIsTheService(t *testing.T) {
 	}
 }
 
-func TestNoManufacturerIDNoProcessing(t *testing.T) {
-	srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
-	defer srv.Close()
-	resp, err := http.Post(srv.URL+"/process", "application/json", strings.NewReader(`{"dataTypeVersion":"UStVA_2026","xml":"<Elster/>"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusInternalServerError {
-		t.Fatalf("status %d", resp.StatusCode)
-	}
-}
-
 func TestSentDataSetCarriesTheManufacturerID(t *testing.T) {
 	f := &fakeERiC{}
 	post(t, f, `{"dataTypeVersion":"UStVA_2026","xml":"`+withoutMarker+`"}`)

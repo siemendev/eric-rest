@@ -99,9 +99,6 @@ func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (a
 		return api.Process400JSONResponse{Error: "dataTypeVersion and xml are required"}, nil
 	}
 
-	if s.ManufacturerID == "" {
-		return api.Process500JSONResponse{Error: "the service has no manufacturer ID (--manufacturer-id or ERIC_MANUFACTURER_ID)"}, nil
-	}
 	data, err := withManufacturer(req.Xml, s.ManufacturerID)
 	if err != nil {
 		return api.Process400JSONResponse{Error: err.Error()}, nil
