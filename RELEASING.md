@@ -168,9 +168,15 @@ Additions for this project:
   `https://github.com/siemendev/eric-rest/releases/tag/vX.Y.Z`
 - **Languages:** English
 - **Review:** ask
-- **Page shape:** a section, not a page: the TL;DR as a plain paragraph under the heading, then `### Action needed`,
-  `### The big things`, `### Good to know` and `### Fixed` as needed; empty ones are left out. A major version's
-  `### Action needed` links its `UPGRADING-<major>.0.md`.
+- **Page shape:** a section, not a page, in the categories of [Keep a Changelog](https://keepachangelog.com/):
+  the TL;DR as a plain paragraph under the heading, then `### Upgrading`, `### Added`, `### Changed`,
+  `### Deprecated`, `### Removed`, `### Fixed` and `### Security` as needed; empty ones are left out. The debrief
+  headings (Headline, Need to know, Also shipped) only set the order and weight within a category, never a heading
+  of their own: Headlines come first, as a short paragraph led by a bold name; everything else is one bullet.
+  - `Upgrading` holds only what a user has to do with this release to keep their setup working.
+  - Something to move away from before the next major version goes under `Deprecated`, with what to use instead.
+  - `Security` is for fixed vulnerabilities; a security feature is `Added`.
+  - A major version's `### Upgrading` links its `UPGRADING-<major>.0.md`.
 - **Build:** none.
 
 ## Announcements
