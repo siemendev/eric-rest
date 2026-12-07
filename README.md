@@ -56,7 +56,14 @@ Every option is a flag or an environment variable; the flag wins.
 | `--manufacturer-id` | `ERIC_MANUFACTURER_ID` | required, five digits                |
 | `--listen`          | `ERIC_REST_LISTEN`     | `:8080`                              |
 | `--lib-dir`         | `ERIC_LIB_DIR`         | `lib` next to the executable         |
-| `--log-dir`         | `ERIC_LOG_DIR`         | `eric-rest` in the temp directory    |
+| `--log-level`       | `ERIC_LOG_LEVEL`       | `info`                               |
+| `--log-dir`         | `ERIC_LOG_DIR`         | unset                                |
+
+eric-rest logs JSON lines to stdout, ERiC's own log included. `logger` tells them apart: `eric-rest` for the
+service's records, `eric` for ERiC's, which carry its level and, after start-up, its `category`. `ERIC_LOG_LEVEL`
+filters ERiC's records (`trace`, `debug`, `info`, `warn`, `error`); `warn` keeps its errors, such as validation
+findings, and drops its call tracing. With `ERIC_LOG_DIR` set, ERiC writes its own `eric.log` into that directory
+instead, and no ERiC records reach stdout.
 
 ## API
 

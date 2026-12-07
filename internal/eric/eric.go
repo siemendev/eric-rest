@@ -5,6 +5,8 @@ package eric
 import (
 	"errors"
 	"fmt"
+	"log/slog"
+	"os"
 	"path/filepath"
 	"runtime"
 	"unsafe"
@@ -40,6 +42,7 @@ type cryptoParams struct {
 type api struct {
 	initialise       func(pluginPath, logPath string) int32
 	shutdown         func() int32
+	registerLog      func(callback uintptr, writeFile uint32, userData uintptr) int32
 	process          func(data, dataTypeVersion string, flags uint32, printing *printParams, crypto *cryptoParams, result, serverResponse uintptr) int32
 	errorText        func(code int32, buffer uintptr) int32
 	openCertificate  func(handle *uint32, container *byte, size uint32, password string) int32
@@ -95,18 +98,19 @@ type Library struct {
 	jobs chan func(*api)
 }
 
-// Open loads libericapi.so from libDir, initialises it with logDir and keeps it loaded until Close.
-func Open(libDir, logDir string) (*Library, error) {
+// Open loads libericapi.so from libDir and keeps it loaded until Close. ERiC's log goes to log, one record per
+// line; with logDir set, ERiC writes its own eric.log there instead.
+func Open(libDir, logDir string, log *slog.Logger) (*Library, error) {
 	ready := make(chan error, 1)
 	l := &Library{jobs: make(chan func(*api))}
-	go l.run(libDir, logDir, ready)
+	go l.run(libDir, logDir, log, ready)
 	if err := <-ready; err != nil {
 		return nil, err
 	}
 	return l, nil
 }
 
-func (l *Library) run(libDir, logDir string, ready chan<- error) {
+func (l *Library) run(libDir, logDir string, log *slog.Logger, ready chan<- error) {
 	runtime.LockOSThread()
 	handle, err := purego.Dlopen(filepath.Join(libDir, "libericapi.so"), purego.RTLD_NOW|purego.RTLD_GLOBAL)
 	if err != nil {
@@ -117,6 +121,7 @@ func (l *Library) run(libDir, logDir string, ready chan<- error) {
 	for name, fn := range map[string]any{
 		"EricInitialisiere":             &a.initialise,
 		"EricBeende":                    &a.shutdown,
+		"EricRegistriereLogCallback":    &a.registerLog,
 		"EricBearbeiteVorgang":          &a.process,
 		"EricHoleFehlerText":            &a.errorText,
 		"EricZertifikatOeffnenAusBytes": &a.openCertificate,
@@ -146,13 +151,38 @@ func (l *Library) run(libDir, logDir string, ready chan<- error) {
 	} {
 		purego.RegisterLibFunc(fn, handle, name)
 	}
+	// ERiC takes the log callback only once initialised, so the start goes to an eric.log that is replayed.
+	var stream *logStream
+	if logDir == "" {
+		dir, err := os.MkdirTemp("", "eric-rest-")
+		if err != nil {
+			ready <- err
+			return
+		}
+		logDir = dir
+		stream = &logStream{log: log, holding: true}
+	}
 	if rc := a.initialise(libDir, logDir); rc != statusOK {
+		stream.replay(logDir)
 		ready <- fmt.Errorf("EricInitialisiere: %d %s", rc, a.text(rc))
 		return
+	}
+	if stream != nil {
+		rc := a.registerLog(purego.NewCallback(stream.callback), 0, 0)
+		stream.replay(logDir)
+		if rc != statusOK {
+			err := fmt.Errorf("EricRegistriereLogCallback: %d %s", rc, a.text(rc))
+			a.shutdown()
+			ready <- err
+			return
+		}
 	}
 	ready <- nil
 	for job := range l.jobs {
 		job(a)
+	}
+	if stream != nil {
+		a.registerLog(0, 0, 0)
 	}
 	a.shutdown()
 }
@@ -245,6 +275,17 @@ func (a *api) read(buf uintptr) string {
 	p := a.bufferContent(buf)
 	if n == 0 || p == nil {
 		return ""
+	}
+	return string(unsafe.Slice(p, n))
+}
+
+func goString(p *byte) string {
+	if p == nil {
+		return ""
+	}
+	n := 0
+	for *(*byte)(unsafe.Add(unsafe.Pointer(p), n)) != 0 {
+		n++
 	}
 	return string(unsafe.Slice(p, n))
 }
