@@ -198,6 +198,10 @@ type ProcessResult struct {
 	// Pdf The printed return, base64, when requested.
 	Pdf *[]byte `json:"pdf,omitempty"`
 
+	// PdfError Why `pdf` is missing although it was requested and ERiC succeeded. The data set was still processed and,
+	// when requested, sent; do not send it again to get the PDF.
+	PdfError *string `json:"pdfError,omitempty"`
+
 	// Result ERiC's result XML (validation findings, transfer ticket).
 	Result *string `json:"result,omitempty"`
 

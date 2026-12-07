@@ -144,8 +144,16 @@ func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (a
 	out.Result = nonEmpty(res.Result)
 	out.ServerResponse = nonEmpty(res.ServerResponse)
 	if ereq.PDFPath != "" {
-		if pdf, err := os.ReadFile(ereq.PDFPath); err == nil {
+		pdf, err := os.ReadFile(ereq.PDFPath)
+		switch {
+		case err == nil && len(pdf) > 0:
 			out.Pdf = &pdf
+		case res.Code == 0:
+			if err == nil {
+				err = errors.New("empty file")
+			}
+			s.Log.Error("pdf", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "err", err)
+			out.PdfError = nonEmpty("ERiC produced no readable PDF")
 		}
 	}
 	s.Log.Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)

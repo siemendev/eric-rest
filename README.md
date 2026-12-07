@@ -89,8 +89,9 @@ EOF
 ```
 
 The answer carries ERiC's return code (`ok`, `code`, `message`), its result XML (validation findings, transfer
-ticket) and, after a send, the tax office server's response. The data set formats are documented in the ELSTER
-developer area.
+ticket), after a send the tax office server's response, and the PDF when asked for. Should ERiC succeed but the PDF
+be unreadable, `pdfError` says so instead; the data set was processed, and sent if asked, all the same. The data
+set formats are documented in the ELSTER developer area.
 
 Around that, ERiC's helpers, answered as JSON:
 

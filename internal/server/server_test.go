@@ -1,12 +1,14 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
@@ -20,6 +22,9 @@ type fakeERiC struct {
 	out   map[string]string
 	err   error
 	calls []string
+	// pdf, when set, is what Process prints; code is its return code.
+	pdf  []byte
+	code int32
 }
 
 func (f *fakeERiC) answer(call string) (string, error) {
@@ -58,7 +63,12 @@ func (f *fakeERiC) Decode(cert eric.Certificate, base64 string) (string, error) 
 
 func (f *fakeERiC) Process(req eric.Request, cert *eric.Certificate) (eric.Result, error) {
 	f.got, f.cert = &req, cert
-	return eric.Result{Code: 0, Result: "<ok/>"}, nil
+	if f.pdf != nil && req.PDFPath != "" {
+		if err := os.WriteFile(req.PDFPath, f.pdf, 0o600); err != nil {
+			return eric.Result{}, err
+		}
+	}
+	return eric.Result{Code: f.code, Result: "<ok/>"}, nil
 }
 
 const withMarker = `<Elster><TransferHeader><Testmerker>700000004</Testmerker><DatenLieferant>x</DatenLieferant></TransferHeader></Elster>`
@@ -282,5 +292,35 @@ func TestParseSize(t *testing.T) {
 		if got := FormatSize(n); got != want {
 			t.Errorf("%d: %q, want %q", n, got, want)
 		}
+	}
+}
+
+func TestPDFThatCannotBeReadIsReported(t *testing.T) {
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + withoutMarker + `","pdf":true}`
+	cases := []struct {
+		name      string
+		f         *fakeERiC
+		pdf, hint bool
+	}{
+		{"printed", &fakeERiC{pdf: []byte("%PDF-1.7")}, true, false},
+		{"not printed", &fakeERiC{}, false, true},
+		{"empty", &fakeERiC{pdf: []byte{}}, false, true},
+		{"not printed after a failed validation", &fakeERiC{code: 610301200}, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var log bytes.Buffer
+			s := newServer(t, c.f)
+			s.Log = slog.New(slog.NewTextHandler(&log, nil))
+			status, _, out := request(t, s, http.MethodPost, "/process", strings.NewReader(body))
+			_, hasPDF := out["pdf"]
+			_, hasHint := out["pdfError"]
+			if status != http.StatusOK || hasPDF != c.pdf || hasHint != c.hint {
+				t.Fatalf("status %d, %v", status, out)
+			}
+			if logged := strings.Contains(log.String(), "level=ERROR msg=pdf"); logged != c.hint {
+				t.Fatalf("logged %v: %s", logged, log.String())
+			}
+		})
 	}
 }
