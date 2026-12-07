@@ -24,9 +24,10 @@ type fakeERiC struct {
 	out   map[string]string
 	err   error
 	calls []string
-	// pdf, when set, is what Process prints; code is its return code.
-	pdf  []byte
-	code int32
+	// pdf, when set, is what Process prints; code is its return code, result and server its XML answers.
+	pdf            []byte
+	code           int32
+	result, server string
 }
 
 func (f *fakeERiC) answer(ctx context.Context, call string) (string, error) {
@@ -84,7 +85,7 @@ func (f *fakeERiC) Process(ctx context.Context, req eric.Request, cert *eric.Cer
 			return eric.Result{}, err
 		}
 	}
-	return eric.Result{Code: f.code, Result: "<ok/>"}, nil
+	return eric.Result{Code: f.code, Result: f.result, ServerResponse: f.server}, nil
 }
 
 const withMarker = `<Elster><TransferHeader><Testmerker>700000004</Testmerker><DatenLieferant>x</DatenLieferant></TransferHeader></Elster>`
