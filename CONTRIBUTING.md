@@ -29,7 +29,12 @@ the generated interface in `internal/server`. ERiC's C functions are bound in `i
 
 ## Pull requests
 
-- One topic per pull request, branched from `main`. `main` only changes through pull requests.
+- One topic per pull request, branched from the lowest branch it belongs on: a fix to the oldest maintained major
+  version that has the bug, a feature to the current major version (`1.x`), a breaking change to `main`, the next
+  major version. Branches only change through pull requests. [VERSIONING.md](VERSIONING.md) has the details.
+- Within a major version nothing breaks. A change that would break something adds the new way next to the old one
+  and deprecates the old one; removing it is a separate pull request to `main` (VERSIONING.md, Building a change
+  across two major versions). Either one adds an entry under `upgrading/`.
 - CI runs the tests, the linter, the check that generated code is current, and builds the image and starts ERiC in
   it. All of it has to be green.
 - Write commit messages that explain what changed and why, in plain English. They end up in the release notes.

@@ -5,8 +5,12 @@
 - This repository is public. Commit messages and texts make sense to an outside contributor: no internal links,
   ticket codes, customer names or references to other projects.
 - ERiC is never committed, not even its headers, documentation or samples. The build downloads it.
-- Work happens on feature branches and lands on `main` through pull requests; only release bookkeeping is pushed
-  to `main` directly (see [`RELEASING.md`](RELEASING.md)).
+- Semver with full backwards compatibility within a major version; [`VERSIONING.md`](VERSIONING.md) says what is
+  covered. Every major version has a branch `N.x`; `main` is the next major version. Work happens on feature
+  branches from the lowest branch it belongs on and lands there through pull requests; anything that would break
+  existing setups is split into a compatible part with a deprecation on `N.x` and the clean-up on `main`, and adds
+  an upgrade entry under `upgrading/`. After a merge into `N.x`, merge it up to `main` (merge commit, no squash).
+  Only release bookkeeping is pushed to a branch directly (see [`RELEASING.md`](RELEASING.md)).
 - `go test ./...`, `golangci-lint run` and `go generate ./...` (no diff) before a commit; the `Dockerfile` is the
   single place for the ERiC version.
 
