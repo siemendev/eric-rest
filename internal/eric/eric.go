@@ -3,6 +3,7 @@
 package eric
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -190,24 +191,38 @@ func (l *Library) run(libDir, logDir string, log *slog.Logger, ready chan<- erro
 // Close shuts ERiC down.
 func (l *Library) Close() { close(l.jobs) }
 
-func (l *Library) do(fn func(*api)) {
+// do runs fn on ERiC's thread once the jobs before it are done. A job whose ctx ends while it waits never runs and
+// do returns ctx's error; a job that has started runs to the end.
+func (l *Library) do(ctx context.Context, fn func(*api)) error {
 	done := make(chan struct{})
-	l.jobs <- func(a *api) {
+	var skipped error
+	job := func(a *api) {
 		defer close(done)
+		if skipped = ctx.Err(); skipped != nil {
+			return
+		}
 		fn(a)
 	}
+	select {
+	case l.jobs <- job:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 	<-done
+	return skipped
 }
 
 // Process validates the data set and, with Send, transmits it signed with cert. With PDFPath set, ERiC prints the
-// return (a preview watermark unless it was sent).
-func (l *Library) Process(req Request, cert *Certificate) (Result, error) {
+// return (a preview watermark unless it was sent). If ctx ends before ERiC gets to it, nothing is validated or sent.
+func (l *Library) Process(ctx context.Context, req Request, cert *Certificate) (Result, error) {
 	if req.Send && (cert == nil || len(cert.PKCS12) == 0) {
 		return Result{}, errors.New("sending needs a certificate")
 	}
 	var res Result
 	var err error
-	l.do(func(a *api) { res, err = a.run(req, cert) })
+	if cancelled := l.do(ctx, func(a *api) { res, err = a.run(req, cert) }); cancelled != nil {
+		return Result{}, cancelled
+	}
 	return res, err
 }
 

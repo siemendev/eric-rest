@@ -20,18 +20,18 @@ import (
 
 // ERiC is what the server needs from eric.Library.
 type ERiC interface {
-	Process(req eric.Request, cert *eric.Certificate) (eric.Result, error)
-	Version() (string, error)
-	Check(kind eric.Check, value string) error
-	FormatTaxNumber(elster string) (string, error)
-	ElsterTaxNumber(notice, state, taxOffice string) (string, error)
-	TaxOfficeStates() (string, error)
-	TaxOffices(state string) (string, error)
-	TestTaxOffices() (string, error)
-	TaxOffice(number string) (string, error)
-	SelectionLists(dataTypeVersion, field string) (string, error)
-	CertificateDetails(cert eric.Certificate) (string, error)
-	Decode(cert eric.Certificate, base64 string) (string, error)
+	Process(ctx context.Context, req eric.Request, cert *eric.Certificate) (eric.Result, error)
+	Version(ctx context.Context) (string, error)
+	Check(ctx context.Context, kind eric.Check, value string) error
+	FormatTaxNumber(ctx context.Context, elster string) (string, error)
+	ElsterTaxNumber(ctx context.Context, notice, state, taxOffice string) (string, error)
+	TaxOfficeStates(ctx context.Context) (string, error)
+	TaxOffices(ctx context.Context, state string) (string, error)
+	TestTaxOffices(ctx context.Context) (string, error)
+	TaxOffice(ctx context.Context, number string) (string, error)
+	SelectionLists(ctx context.Context, dataTypeVersion, field string) (string, error)
+	CertificateDetails(ctx context.Context, cert eric.Certificate) (string, error)
+	Decode(ctx context.Context, cert eric.Certificate, base64 string) (string, error)
 }
 
 type Server struct {
@@ -64,8 +64,8 @@ func (s *Server) Handler() http.Handler {
 			}
 			writeError(w, http.StatusBadRequest, decodeError(err))
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			s.Log.Error("response", "err", err)
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			s.log(r.Context()).Error("response", "err", err)
 			writeError(w, http.StatusInternalServerError, "internal error")
 		},
 	})
@@ -77,14 +77,14 @@ func (s *Server) Handler() http.Handler {
 		},
 	})
 	mux.Handle("/", routeError(mux))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ContentLength > limit {
 			writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
-	})
+	}))
 }
 
 func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthResponseObject, error) {
@@ -112,7 +112,7 @@ func specWithVersion(spec []byte, version string) []byte {
 	return append(out, spec[m[1]:]...)
 }
 
-func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
+func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
 	req := request.Body
 	if req == nil || req.DataTypeVersion == "" || req.Xml == "" {
 		return api.Process400JSONResponse{Error: "dataTypeVersion and xml are required"}, nil
@@ -150,9 +150,12 @@ func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (a
 		ereq.PDFPath = filepath.Join(dir, "return.pdf")
 	}
 
-	res, err := s.ERiC.Process(ereq, cert)
+	res, err := s.ERiC.Process(ctx, ereq, cert)
+	if ended(err) {
+		return cancelled{}, nil
+	}
 	if err != nil {
-		s.Log.Error("eric", "err", err)
+		s.log(ctx).Error("eric", "err", err)
 		return api.Process500JSONResponse{Error: err.Error()}, nil
 	}
 	out := api.Process200JSONResponse{Ok: res.Code == 0, Code: res.Code}
@@ -168,11 +171,11 @@ func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (a
 			if err == nil {
 				err = errors.New("empty file")
 			}
-			s.Log.Error("pdf", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "err", err)
+			s.log(ctx).Error("pdf", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "err", err)
 			out.PdfError = nonEmpty("ERiC produced no readable PDF")
 		}
 	}
-	s.Log.Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)
+	s.log(ctx).Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)
 	return out, nil
 }
 
