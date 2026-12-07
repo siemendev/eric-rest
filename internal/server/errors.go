@@ -57,13 +57,12 @@ type body struct {
 	Status    int    `json:"status"`
 	Detail    string `json:"detail"`
 	RequestID string `json:"requestId"`
-	Error     string `json:"error"`
 	Code      *int32 `json:"code,omitempty"`
 }
 
 func (p problem) write(w http.ResponseWriter) error {
 	h := w.Header()
-	b := body{Type: p.typ.uri, Title: p.typ.title, Status: p.status, Detail: p.detail, Error: p.detail, RequestID: h.Get(requestIDHeader)}
+	b := body{Type: p.typ.uri, Title: p.typ.title, Status: p.status, Detail: p.detail, RequestID: h.Get(requestIDHeader)}
 	if b.Type == "" {
 		b.Type, b.Title = "about:blank", statusText(p.status)
 	}
@@ -71,7 +70,7 @@ func (p problem) write(w http.ResponseWriter) error {
 		b.Code = &p.code
 	}
 	h.Del("Content-Length")
-	h.Set("Content-Type", "application/json")
+	h.Set("Content-Type", "application/problem+json")
 	h.Set("X-Content-Type-Options", "nosniff")
 	w.WriteHeader(p.status)
 	return json.NewEncoder(w).Encode(struct {
@@ -89,16 +88,8 @@ func statusText(status int) string {
 
 func writeError(w http.ResponseWriter, status int, msg string) { _ = httpProblem(status, msg).write(w) }
 
-func (p problem) VisitProcessResponse(w http.ResponseWriter) error         { return p.write(w) }
-func (p problem) VisitVersionResponse(w http.ResponseWriter) error         { return p.write(w) }
-func (p problem) VisitCheckResponse(w http.ResponseWriter) error           { return p.write(w) }
-func (p problem) VisitTaxNumberResponse(w http.ResponseWriter) error       { return p.write(w) }
-func (p problem) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error { return p.write(w) }
-func (p problem) VisitTaxOfficesResponse(w http.ResponseWriter) error      { return p.write(w) }
-func (p problem) VisitTaxOfficeResponse(w http.ResponseWriter) error       { return p.write(w) }
-func (p problem) VisitSelectionListsResponse(w http.ResponseWriter) error  { return p.write(w) }
-func (p problem) VisitCertificateResponse(w http.ResponseWriter) error     { return p.write(w) }
-func (p problem) VisitDecryptResponse(w http.ResponseWriter) error         { return p.write(w) }
+func (p problem) VisitVersionResponse(w http.ResponseWriter) error   { return p.write(w) }
+func (p problem) VisitTaxOfficeResponse(w http.ResponseWriter) error { return p.write(w) }
 
 func (p problem) VisitValidateDataSetResponse(w http.ResponseWriter) error        { return p.write(w) }
 func (p problem) VisitSendDataSetResponse(w http.ResponseWriter) error            { return p.write(w) }

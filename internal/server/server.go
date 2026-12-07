@@ -103,9 +103,6 @@ func (s *Server) handler() http.Handler {
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
-		if _, pattern := mux.Handler(r); pattern != "" {
-			s.deprecate(w, r, pattern)
-		}
 		mux.ServeHTTP(w, r)
 	}))
 	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

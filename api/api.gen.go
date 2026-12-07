@@ -195,7 +195,7 @@ type DataSetResult struct {
 // the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 // as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 // older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
+// data set.
 //
 // Example: UStVA_2026
 type DataTypeVersion = string
@@ -223,10 +223,6 @@ type Error struct {
 
 	// Detail What went wrong with this request.
 	Detail string `json:"detail"`
-
-	// Error The same text as `detail`. Use `detail`; `error` is removed in 2.0.
-	// Deprecated: Use detail; error is removed in 2.0.
-	Error string `json:"error"`
 
 	// RequestId The request's `X-Request-ID`.
 	RequestId string `json:"requestId"`
@@ -338,7 +334,7 @@ type PrintRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
+	// data set.
 	//
 	//
 	// Example: UStVA_2026
@@ -347,76 +343,6 @@ type PrintRequest struct {
 	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
 	// the service sets its own.
 	Xml string `json:"xml"`
-}
-
-// ProcessRequest defines model for ProcessRequest.
-type ProcessRequest struct {
-	// DataTypeVersion ERiC's datenartVersion, e.g. `UStVA_2026`. Optional: without it the service reads it from the data set, from
-	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
-	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
-	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
-	//
-	//
-	// Example: UStVA_2026
-	DataTypeVersion *DataTypeVersion `json:"dataTypeVersion,omitempty"`
-
-	// Pdf Return the printed return as PDF (a preview unless it was sent).
-	Pdf *bool `json:"pdf,omitempty"`
-
-	// Send Present to send the data set after validation.
-	Send *Send `json:"send,omitempty"`
-
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
-	Xml string `json:"xml"`
-}
-
-// ProcessResult defines model for ProcessResult.
-type ProcessResult struct {
-	// Code ERiC's return code, 0 on success.
-	Code int32 `json:"code"`
-
-	// Findings ERiC's validation errors and hints, in its order. Absent when there are none. Errors come with code
-	// 610001002 (`ok` is false), hints alone with 610001003.
-	Findings *[]Finding `json:"findings,omitempty"`
-
-	// Message ERiC's text for a non-zero code.
-	Message *string `json:"message,omitempty"`
-	Ok      bool    `json:"ok"`
-
-	// Pdf The printed return, base64, when requested.
-	Pdf *[]byte `json:"pdf,omitempty"`
-
-	// PdfError Why `pdf` is missing although it was requested and ERiC succeeded. The data set was still processed and,
-	// when requested, sent; do not send it again to get the PDF.
-	PdfError *string `json:"pdfError,omitempty"`
-
-	// RegistrationReferences ERiC's Ordnungsbegriff: for a return filed without a tax number (a new registration), the reference the
-	// tax office files it under.
-	RegistrationReferences *[]string `json:"registrationReferences,omitempty"`
-
-	// Result ERiC's result XML (validation findings, Telenummer). `findings`, `teleNumbers` and `registrationReferences`
-	// carry its content as JSON.
-	Result *string `json:"result,omitempty"`
-
-	// Server The tax office server's answer to a send. A rejection shows as a non-zero `code` here or in `payloads`, with
-	// ERiC returning 610101210 (transfer header) or 610101292 (a data set's header).
-	Server *ServerAnswer `json:"server,omitempty"`
-
-	// ServerResponse The tax office server's response XML, after a send. `ticket` and `server` carry its content as JSON.
-	ServerResponse *string `json:"serverResponse,omitempty"`
-
-	// TeleNumbers The Telenummer ERiC generated for a sent data set: three characters, printed on the return and quoted in
-	// correspondence with the tax office. One per data set; several only in a batch.
-	TeleNumbers *[]string `json:"teleNumbers,omitempty"`
-
-	// Ticket The transfer ticket of a send, from the server's response. It identifies the delivery, e.g. towards the
-	// ELSTER hotline, also when the server rejected it.
-	//
-	//
-	// Example: eh18036z6wkeow6h785tf2taqgfgt8pz
-	Ticket *string `json:"ticket,omitempty"`
 }
 
 // RejectedDataSet An `error-rejected` problem for a data set, with what ERiC and the tax office server said about it. A send the
@@ -427,10 +353,6 @@ type RejectedDataSet struct {
 
 	// Detail What went wrong with this request.
 	Detail string `json:"detail"`
-
-	// Error The same text as `detail`. Use `detail`; `error` is removed in 2.0.
-	// Deprecated: Use detail; error is removed in 2.0.
-	Error string `json:"error"`
 
 	// Findings ERiC's validation errors and hints, in its order. Absent when there are none.
 	Findings *[]Finding `json:"findings,omitempty"`
@@ -483,18 +405,6 @@ type SelectionList struct {
 	Values []string `json:"values"`
 }
 
-// Send Present to send the data set after validation.
-type Send struct {
-	// Certificate The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
-	Certificate []byte `json:"certificate"`
-
-	// Live Must be true to send a data set without a Testmerker, i.e. a real return.
-	Live *bool `json:"live,omitempty"`
-
-	// Pin The certificate's PIN.
-	Pin string `json:"pin"`
-}
-
 // SendRequest defines model for SendRequest.
 type SendRequest struct {
 	// Certificate The ELSTER software certificate, a PKCS#12 container (.pfx), base64.
@@ -504,7 +414,7 @@ type SendRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
+	// data set.
 	//
 	//
 	// Example: UStVA_2026
@@ -568,7 +478,7 @@ type TaxNumberRequest struct {
 	// Example: 181/815/08155
 	Notice *string `json:"notice,omitempty"`
 
-	// State The state's two-digit number from `/tax-offices/states`, for `notice`.
+	// State The state's two-digit number from `/states`, for `notice`.
 	//
 	// Example: 91
 	State *string `json:"state,omitempty"`
@@ -624,7 +534,7 @@ type ValidateRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
+	// data set.
 	//
 	//
 	// Example: UStVA_2026
@@ -678,33 +588,8 @@ type DataTypeSelectionListsParams struct {
 	Field *string `form:"field,omitempty" json:"field,omitempty"`
 }
 
-// SelectionListsParams defines parameters for SelectionLists.
-type SelectionListsParams struct {
-	// Field Only this field's list.
-	Field *string `form:"field,omitempty" json:"field,omitempty"`
-}
-
-// TaxOfficesParams defines parameters for TaxOffices.
-type TaxOfficesParams struct {
-	// State The state's two-digit number from `/tax-offices/states`.
-	State *string `form:"state,omitempty" json:"state,omitempty"`
-
-	// Test List the tax offices for test data sets instead.
-	Test *bool `form:"test,omitempty" json:"test,omitempty"`
-}
-
-// CertificateJSONRequestBody defines body for Certificate for application/json ContentType.
-//
-// Deprecated: Use POST /certificates/inspect; removed in 2.0.
-type CertificateJSONRequestBody = CertificateRequest
-
 // InspectCertificateJSONRequestBody defines body for InspectCertificate for application/json ContentType.
 type InspectCertificateJSONRequestBody = CertificateRequest
-
-// CheckJSONRequestBody defines body for Check for application/json ContentType.
-//
-// Deprecated: Use POST /identifiers/check; removed in 2.0.
-type CheckJSONRequestBody = CheckRequest
 
 // DecryptDataJSONRequestBody defines body for DecryptData for application/json ContentType.
 type DecryptDataJSONRequestBody = DecryptRequest
@@ -718,42 +603,17 @@ type SendDataSetJSONRequestBody = SendRequest
 // ValidateDataSetJSONRequestBody defines body for ValidateDataSet for application/json ContentType.
 type ValidateDataSetJSONRequestBody = ValidateRequest
 
-// DecryptJSONRequestBody defines body for Decrypt for application/json ContentType.
-//
-// Deprecated: Use POST /data-retrieval/decrypt; removed in 2.0.
-type DecryptJSONRequestBody = DecryptRequest
-
 // CheckIdentifierJSONRequestBody defines body for CheckIdentifier for application/json ContentType.
 type CheckIdentifierJSONRequestBody = CheckRequest
-
-// ProcessJSONRequestBody defines body for Process for application/json ContentType.
-//
-// Deprecated: Use POST /data-sets/validate or POST /data-sets/send; removed in 2.0.
-type ProcessJSONRequestBody = ProcessRequest
-
-// TaxNumberJSONRequestBody defines body for TaxNumber for application/json ContentType.
-//
-// Deprecated: Use POST /tax-numbers/convert; removed in 2.0.
-type TaxNumberJSONRequestBody = TaxNumberRequest
 
 // ConvertTaxNumberJSONRequestBody defines body for ConvertTaxNumber for application/json ContentType.
 type ConvertTaxNumberJSONRequestBody = TaxNumberRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// Certificate Open a software certificate and read its properties.
-	// (POST /certificate)
-	//
-	// Deprecated: Use POST /certificates/inspect; removed in 2.0.
-	Certificate(w http.ResponseWriter, r *http.Request)
 	// InspectCertificate Open a software certificate and read its properties.
 	// (POST /certificates/inspect)
 	InspectCertificate(w http.ResponseWriter, r *http.Request)
-	// Check Check an identifier formally, as ERiC does before sending.
-	// (POST /check)
-	//
-	// Deprecated: Use POST /identifiers/check; removed in 2.0.
-	Check(w http.ResponseWriter, r *http.Request)
 	// DecryptData Decrypt data fetched with ElsterDatenabholung.
 	// (POST /data-retrieval/decrypt)
 	DecryptData(w http.ResponseWriter, r *http.Request)
@@ -769,11 +629,6 @@ type ServerInterface interface {
 	// DataTypeSelectionLists The selection lists of a data type version's open enumeration fields.
 	// (GET /data-types/{dataTypeVersion}/selection-lists)
 	DataTypeSelectionLists(w http.ResponseWriter, r *http.Request, dataTypeVersion string, params DataTypeSelectionListsParams)
-	// Decrypt Decrypt data fetched with ElsterDatenabholung.
-	// (POST /decrypt)
-	//
-	// Deprecated: Use POST /data-retrieval/decrypt; removed in 2.0.
-	Decrypt(w http.ResponseWriter, r *http.Request)
 
 	// (GET /healthz)
 	Health(w http.ResponseWriter, r *http.Request)
@@ -786,40 +641,15 @@ type ServerInterface interface {
 
 	// (GET /openapi.yaml)
 	Spec(w http.ResponseWriter, r *http.Request)
-	// Process Validate a data set, optionally print it and send it.
-	// (POST /process)
-	//
-	// Deprecated: Use POST /data-sets/validate or POST /data-sets/send; removed in 2.0.
-	Process(w http.ResponseWriter, r *http.Request)
-	// SelectionLists The selection lists of a data type version's open enumeration fields.
-	// (GET /selection-lists/{dataTypeVersion})
-	//
-	// Deprecated: Use GET /data-types/{dataTypeVersion}/selection-lists; removed in 2.0.
-	SelectionLists(w http.ResponseWriter, r *http.Request, dataTypeVersion string, params SelectionListsParams)
 	// States The states' tax office numbers, the first two digits of a tax office number.
 	// (GET /states)
 	States(w http.ResponseWriter, r *http.Request)
 	// StateTaxOffices The tax offices of one state.
 	// (GET /states/{state}/tax-offices)
 	StateTaxOffices(w http.ResponseWriter, r *http.Request, state string)
-	// TaxNumber Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
-	// (POST /tax-numbers)
-	//
-	// Deprecated: Use POST /tax-numbers/convert; removed in 2.0.
-	TaxNumber(w http.ResponseWriter, r *http.Request)
 	// ConvertTaxNumber Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
 	// (POST /tax-numbers/convert)
 	ConvertTaxNumber(w http.ResponseWriter, r *http.Request)
-	// TaxOffices The tax offices of one state, or the test tax offices.
-	// (GET /tax-offices)
-	//
-	// Deprecated: Use GET /states/{state}/tax-offices or GET /test-tax-offices; removed in 2.0.
-	TaxOffices(w http.ResponseWriter, r *http.Request, params TaxOfficesParams)
-	// TaxOfficeStates The states' tax office numbers, the first two digits of a tax office number.
-	// (GET /tax-offices/states)
-	//
-	// Deprecated: Use GET /states; removed in 2.0.
-	TaxOfficeStates(w http.ResponseWriter, r *http.Request)
 	// TaxOffice A tax office's addresses, contacts and bank accounts.
 	// (GET /tax-offices/{number})
 	TaxOffice(w http.ResponseWriter, r *http.Request, number string)
@@ -840,39 +670,11 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
-// Certificate operation middleware
-func (siw *ServerInterfaceWrapper) Certificate(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Certificate(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // InspectCertificate operation middleware
 func (siw *ServerInterfaceWrapper) InspectCertificate(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InspectCertificate(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// Check operation middleware
-func (siw *ServerInterfaceWrapper) Check(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Check(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -980,20 +782,6 @@ func (siw *ServerInterfaceWrapper) DataTypeSelectionLists(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// Decrypt operation middleware
-func (siw *ServerInterfaceWrapper) Decrypt(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Decrypt(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // Health operation middleware
 func (siw *ServerInterfaceWrapper) Health(w http.ResponseWriter, r *http.Request) {
 
@@ -1050,62 +838,6 @@ func (siw *ServerInterfaceWrapper) Spec(w http.ResponseWriter, r *http.Request) 
 	handler.ServeHTTP(w, r)
 }
 
-// Process operation middleware
-func (siw *ServerInterfaceWrapper) Process(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.Process(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// SelectionLists operation middleware
-func (siw *ServerInterfaceWrapper) SelectionLists(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "dataTypeVersion" -------------
-	var dataTypeVersion string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "dataTypeVersion", r.PathValue("dataTypeVersion"), &dataTypeVersion, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "dataTypeVersion", Err: err})
-		return
-	}
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params SelectionListsParams
-
-	// ------------- Optional query parameter "field" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "field", r.URL.Query(), &params.Field, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "field"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "field", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SelectionLists(w, r, dataTypeVersion, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // States operation middleware
 func (siw *ServerInterfaceWrapper) States(w http.ResponseWriter, r *http.Request) {
 
@@ -1146,85 +878,11 @@ func (siw *ServerInterfaceWrapper) StateTaxOffices(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// TaxNumber operation middleware
-func (siw *ServerInterfaceWrapper) TaxNumber(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TaxNumber(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // ConvertTaxNumber operation middleware
 func (siw *ServerInterfaceWrapper) ConvertTaxNumber(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConvertTaxNumber(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// TaxOffices operation middleware
-func (siw *ServerInterfaceWrapper) TaxOffices(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params TaxOfficesParams
-
-	// ------------- Optional query parameter "state" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "test" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "test", r.URL.Query(), &params.Test, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "test"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "test", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TaxOffices(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// TaxOfficeStates operation middleware
-func (siw *ServerInterfaceWrapper) TaxOfficeStates(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.TaxOfficeStates(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1424,136 +1082,27 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/data-types/{dataTypeVersion}/selection-lists", wrapper.DataTypeSelectionLists)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificates/inspect", wrapper.InspectCertificate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/data-retrieval/decrypt", wrapper.DecryptData)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/process", wrapper.Process)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/check", wrapper.Check)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/tax-numbers", wrapper.TaxNumber)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tax-offices/states", wrapper.TaxOfficeStates)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/tax-offices", wrapper.TaxOffices)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/selection-lists/{dataTypeVersion}", wrapper.SelectionLists)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/certificate", wrapper.Certificate)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/decrypt", wrapper.Decrypt)
 
 	return m
 }
 
-type BadRequestJSONResponse Error
+type BadRequestApplicationProblemPlusJSONResponse Error
 
-type DataSetRejectedJSONResponse RejectedDataSet
+type DataSetRejectedApplicationProblemPlusJSONResponse RejectedDataSet
 
-type FailedJSONResponse Error
+type FailedApplicationProblemPlusJSONResponse Error
 
-type RejectedJSONResponse Error
+type RejectedApplicationProblemPlusJSONResponse Error
 
-type TooLargeJSONResponse Error
+type TooLargeApplicationProblemPlusJSONResponse Error
 
 type UnauthorizedResponseHeaders struct {
 	WWWAuthenticate *string
 }
-type UnauthorizedJSONResponse struct {
+type UnauthorizedApplicationProblemPlusJSONResponse struct {
 	Body Error
 
 	Headers UnauthorizedResponseHeaders
-}
-
-type CertificateRequestObject struct {
-	Body *CertificateJSONRequestBody
-}
-
-type CertificateResponseObject interface {
-	VisitCertificateResponse(w http.ResponseWriter) error
-}
-
-type Certificate200JSONResponse Certificate
-
-func (response Certificate200JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Certificate400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response Certificate400JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Certificate401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response Certificate401JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Certificate413JSONResponse struct{ TooLargeJSONResponse }
-
-func (response Certificate413JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Certificate422JSONResponse struct{ RejectedJSONResponse }
-
-func (response Certificate422JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Certificate500JSONResponse struct{ FailedJSONResponse }
-
-func (response Certificate500JSONResponse) VisitCertificateResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
 }
 
 type InspectCertificateRequestObject struct {
@@ -1578,29 +1127,33 @@ func (response InspectCertificate200JSONResponse) VisitInspectCertificateRespons
 	return err
 }
 
-type InspectCertificate400JSONResponse struct{ BadRequestJSONResponse }
+type InspectCertificate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response InspectCertificate400JSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
+func (response InspectCertificate400ApplicationProblemPlusJSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type InspectCertificate401JSONResponse struct{ UnauthorizedJSONResponse }
+type InspectCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response InspectCertificate401JSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
+func (response InspectCertificate401ApplicationProblemPlusJSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -1615,130 +1168,49 @@ func (response InspectCertificate401JSONResponse) VisitInspectCertificateRespons
 	return err
 }
 
-type InspectCertificate413JSONResponse struct{ TooLargeJSONResponse }
+type InspectCertificate413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response InspectCertificate413JSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
+func (response InspectCertificate413ApplicationProblemPlusJSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type InspectCertificate422JSONResponse struct{ RejectedJSONResponse }
+type InspectCertificate422ApplicationProblemPlusJSONResponse struct {
+	RejectedApplicationProblemPlusJSONResponse
+}
 
-func (response InspectCertificate422JSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
+func (response InspectCertificate422ApplicationProblemPlusJSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type InspectCertificate500JSONResponse struct{ FailedJSONResponse }
+type InspectCertificate500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response InspectCertificate500JSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
+func (response InspectCertificate500ApplicationProblemPlusJSONResponse) VisitInspectCertificateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CheckRequestObject struct {
-	Body *CheckJSONRequestBody
-}
-
-type CheckResponseObject interface {
-	VisitCheckResponse(w http.ResponseWriter) error
-}
-
-type Check200JSONResponse CheckResult
-
-func (response Check200JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Check400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response Check400JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Check401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response Check401JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Check413JSONResponse struct{ TooLargeJSONResponse }
-
-func (response Check413JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Check500JSONResponse struct{ FailedJSONResponse }
-
-func (response Check500JSONResponse) VisitCheckResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -1766,29 +1238,33 @@ func (response DecryptData200JSONResponse) VisitDecryptDataResponse(w http.Respo
 	return err
 }
 
-type DecryptData400JSONResponse struct{ BadRequestJSONResponse }
+type DecryptData400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response DecryptData400JSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
+func (response DecryptData400ApplicationProblemPlusJSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DecryptData401JSONResponse struct{ UnauthorizedJSONResponse }
+type DecryptData401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response DecryptData401JSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
+func (response DecryptData401ApplicationProblemPlusJSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -1803,43 +1279,49 @@ func (response DecryptData401JSONResponse) VisitDecryptDataResponse(w http.Respo
 	return err
 }
 
-type DecryptData413JSONResponse struct{ TooLargeJSONResponse }
+type DecryptData413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response DecryptData413JSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
+func (response DecryptData413ApplicationProblemPlusJSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DecryptData422JSONResponse struct{ RejectedJSONResponse }
+type DecryptData422ApplicationProblemPlusJSONResponse struct {
+	RejectedApplicationProblemPlusJSONResponse
+}
 
-func (response DecryptData422JSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
+func (response DecryptData422ApplicationProblemPlusJSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DecryptData500JSONResponse struct{ FailedJSONResponse }
+type DecryptData500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response DecryptData500JSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
+func (response DecryptData500ApplicationProblemPlusJSONResponse) VisitDecryptDataResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -1873,29 +1355,33 @@ func (response PrintDataSet200ApplicationpdfResponse) VisitPrintDataSetResponse(
 	return err
 }
 
-type PrintDataSet400JSONResponse struct{ BadRequestJSONResponse }
+type PrintDataSet400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response PrintDataSet400JSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
+func (response PrintDataSet400ApplicationProblemPlusJSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type PrintDataSet401JSONResponse struct{ UnauthorizedJSONResponse }
+type PrintDataSet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response PrintDataSet401JSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
+func (response PrintDataSet401ApplicationProblemPlusJSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -1910,43 +1396,47 @@ func (response PrintDataSet401JSONResponse) VisitPrintDataSetResponse(w http.Res
 	return err
 }
 
-type PrintDataSet413JSONResponse struct{ TooLargeJSONResponse }
+type PrintDataSet413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response PrintDataSet413JSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
+func (response PrintDataSet413ApplicationProblemPlusJSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type PrintDataSet422JSONResponse struct{ DataSetRejectedJSONResponse }
+type PrintDataSet422ApplicationProblemPlusJSONResponse struct {
+	DataSetRejectedApplicationProblemPlusJSONResponse
+}
 
-func (response PrintDataSet422JSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
+func (response PrintDataSet422ApplicationProblemPlusJSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.DataSetRejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.DataSetRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type PrintDataSet500JSONResponse Error
+type PrintDataSet500ApplicationProblemPlusJSONResponse Error
 
-func (response PrintDataSet500JSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
+func (response PrintDataSet500ApplicationProblemPlusJSONResponse) VisitPrintDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -1974,29 +1464,33 @@ func (response SendDataSet200JSONResponse) VisitSendDataSetResponse(w http.Respo
 	return err
 }
 
-type SendDataSet400JSONResponse struct{ BadRequestJSONResponse }
+type SendDataSet400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response SendDataSet400JSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
+func (response SendDataSet400ApplicationProblemPlusJSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type SendDataSet401JSONResponse struct{ UnauthorizedJSONResponse }
+type SendDataSet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response SendDataSet401JSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
+func (response SendDataSet401ApplicationProblemPlusJSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2011,43 +1505,49 @@ func (response SendDataSet401JSONResponse) VisitSendDataSetResponse(w http.Respo
 	return err
 }
 
-type SendDataSet413JSONResponse struct{ TooLargeJSONResponse }
+type SendDataSet413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response SendDataSet413JSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
+func (response SendDataSet413ApplicationProblemPlusJSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type SendDataSet422JSONResponse struct{ DataSetRejectedJSONResponse }
+type SendDataSet422ApplicationProblemPlusJSONResponse struct {
+	DataSetRejectedApplicationProblemPlusJSONResponse
+}
 
-func (response SendDataSet422JSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
+func (response SendDataSet422ApplicationProblemPlusJSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.DataSetRejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.DataSetRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type SendDataSet500JSONResponse struct{ FailedJSONResponse }
+type SendDataSet500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response SendDataSet500JSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
+func (response SendDataSet500ApplicationProblemPlusJSONResponse) VisitSendDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2075,29 +1575,33 @@ func (response ValidateDataSet200JSONResponse) VisitValidateDataSetResponse(w ht
 	return err
 }
 
-type ValidateDataSet400JSONResponse struct{ BadRequestJSONResponse }
+type ValidateDataSet400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response ValidateDataSet400JSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
+func (response ValidateDataSet400ApplicationProblemPlusJSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ValidateDataSet401JSONResponse struct{ UnauthorizedJSONResponse }
+type ValidateDataSet401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response ValidateDataSet401JSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
+func (response ValidateDataSet401ApplicationProblemPlusJSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2112,43 +1616,49 @@ func (response ValidateDataSet401JSONResponse) VisitValidateDataSetResponse(w ht
 	return err
 }
 
-type ValidateDataSet413JSONResponse struct{ TooLargeJSONResponse }
+type ValidateDataSet413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response ValidateDataSet413JSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
+func (response ValidateDataSet413ApplicationProblemPlusJSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ValidateDataSet422JSONResponse struct{ DataSetRejectedJSONResponse }
+type ValidateDataSet422ApplicationProblemPlusJSONResponse struct {
+	DataSetRejectedApplicationProblemPlusJSONResponse
+}
 
-func (response ValidateDataSet422JSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
+func (response ValidateDataSet422ApplicationProblemPlusJSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.DataSetRejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.DataSetRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ValidateDataSet500JSONResponse struct{ FailedJSONResponse }
+type ValidateDataSet500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response ValidateDataSet500JSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
+func (response ValidateDataSet500ApplicationProblemPlusJSONResponse) VisitValidateDataSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2177,15 +1687,17 @@ func (response DataTypeSelectionLists200JSONResponse) VisitDataTypeSelectionList
 	return err
 }
 
-type DataTypeSelectionLists401JSONResponse struct{ UnauthorizedJSONResponse }
+type DataTypeSelectionLists401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response DataTypeSelectionLists401JSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
+func (response DataTypeSelectionLists401ApplicationProblemPlusJSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2200,144 +1712,47 @@ func (response DataTypeSelectionLists401JSONResponse) VisitDataTypeSelectionList
 	return err
 }
 
-type DataTypeSelectionLists404JSONResponse Error
+type DataTypeSelectionLists404ApplicationProblemPlusJSONResponse Error
 
-func (response DataTypeSelectionLists404JSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
+func (response DataTypeSelectionLists404ApplicationProblemPlusJSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DataTypeSelectionLists422JSONResponse struct{ RejectedJSONResponse }
+type DataTypeSelectionLists422ApplicationProblemPlusJSONResponse struct {
+	RejectedApplicationProblemPlusJSONResponse
+}
 
-func (response DataTypeSelectionLists422JSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
+func (response DataTypeSelectionLists422ApplicationProblemPlusJSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type DataTypeSelectionLists500JSONResponse struct{ FailedJSONResponse }
+type DataTypeSelectionLists500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response DataTypeSelectionLists500JSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
+func (response DataTypeSelectionLists500ApplicationProblemPlusJSONResponse) VisitDataTypeSelectionListsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DecryptRequestObject struct {
-	Body *DecryptJSONRequestBody
-}
-
-type DecryptResponseObject interface {
-	VisitDecryptResponse(w http.ResponseWriter) error
-}
-
-type Decrypt200JSONResponse Decrypted
-
-func (response Decrypt200JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Decrypt400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response Decrypt400JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Decrypt401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response Decrypt401JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Decrypt413JSONResponse struct{ TooLargeJSONResponse }
-
-func (response Decrypt413JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Decrypt422JSONResponse struct{ RejectedJSONResponse }
-
-func (response Decrypt422JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Decrypt500JSONResponse struct{ FailedJSONResponse }
-
-func (response Decrypt500JSONResponse) VisitDecryptResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2380,29 +1795,33 @@ func (response CheckIdentifier200JSONResponse) VisitCheckIdentifierResponse(w ht
 	return err
 }
 
-type CheckIdentifier400JSONResponse struct{ BadRequestJSONResponse }
+type CheckIdentifier400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response CheckIdentifier400JSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
+func (response CheckIdentifier400ApplicationProblemPlusJSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type CheckIdentifier401JSONResponse struct{ UnauthorizedJSONResponse }
+type CheckIdentifier401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response CheckIdentifier401JSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
+func (response CheckIdentifier401ApplicationProblemPlusJSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2417,29 +1836,33 @@ func (response CheckIdentifier401JSONResponse) VisitCheckIdentifierResponse(w ht
 	return err
 }
 
-type CheckIdentifier413JSONResponse struct{ TooLargeJSONResponse }
+type CheckIdentifier413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response CheckIdentifier413JSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
+func (response CheckIdentifier413ApplicationProblemPlusJSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type CheckIdentifier500JSONResponse struct{ FailedJSONResponse }
+type CheckIdentifier500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response CheckIdentifier500JSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
+func (response CheckIdentifier500ApplicationProblemPlusJSONResponse) VisitCheckIdentifierResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2466,15 +1889,17 @@ func (response SpecJSON200JSONResponse) VisitSpecJSONResponse(w http.ResponseWri
 	return err
 }
 
-type SpecJSON401JSONResponse struct{ UnauthorizedJSONResponse }
+type SpecJSON401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response SpecJSON401JSONResponse) VisitSpecJSONResponse(w http.ResponseWriter) error {
+func (response SpecJSON401ApplicationProblemPlusJSONResponse) VisitSpecJSONResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2516,15 +1941,17 @@ func (response Spec200ApplicationyamlResponse) VisitSpecResponse(w http.Response
 	return err
 }
 
-type Spec401JSONResponse struct{ UnauthorizedJSONResponse }
+type Spec401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response Spec401JSONResponse) VisitSpecResponse(w http.ResponseWriter) error {
+func (response Spec401ApplicationProblemPlusJSONResponse) VisitSpecResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2535,181 +1962,6 @@ func (response Spec401JSONResponse) VisitSpecResponse(w http.ResponseWriter) err
 		}
 	}
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ProcessRequestObject struct {
-	Body *ProcessJSONRequestBody
-}
-
-type ProcessResponseObject interface {
-	VisitProcessResponse(w http.ResponseWriter) error
-}
-
-type Process200JSONResponse ProcessResult
-
-func (response Process200JSONResponse) VisitProcessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Process400JSONResponse Error
-
-func (response Process400JSONResponse) VisitProcessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Process401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response Process401JSONResponse) VisitProcessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Process413JSONResponse struct{ TooLargeJSONResponse }
-
-func (response Process413JSONResponse) VisitProcessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type Process500JSONResponse Error
-
-func (response Process500JSONResponse) VisitProcessResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SelectionListsRequestObject struct {
-	DataTypeVersion string `json:"dataTypeVersion"`
-	Params          SelectionListsParams
-}
-
-type SelectionListsResponseObject interface {
-	VisitSelectionListsResponse(w http.ResponseWriter) error
-}
-
-type SelectionLists200JSONResponse []SelectionList
-
-func (response SelectionLists200JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SelectionLists401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response SelectionLists401JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SelectionLists404JSONResponse Error
-
-func (response SelectionLists404JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SelectionLists422JSONResponse struct{ RejectedJSONResponse }
-
-func (response SelectionLists422JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type SelectionLists500JSONResponse struct{ FailedJSONResponse }
-
-func (response SelectionLists500JSONResponse) VisitSelectionListsResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2735,15 +1987,17 @@ func (response States200JSONResponse) VisitStatesResponse(w http.ResponseWriter)
 	return err
 }
 
-type States401JSONResponse struct{ UnauthorizedJSONResponse }
+type States401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response States401JSONResponse) VisitStatesResponse(w http.ResponseWriter) error {
+func (response States401ApplicationProblemPlusJSONResponse) VisitStatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2758,15 +2012,17 @@ func (response States401JSONResponse) VisitStatesResponse(w http.ResponseWriter)
 	return err
 }
 
-type States500JSONResponse struct{ FailedJSONResponse }
+type States500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response States500JSONResponse) VisitStatesResponse(w http.ResponseWriter) error {
+func (response States500ApplicationProblemPlusJSONResponse) VisitStatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2794,15 +2050,17 @@ func (response StateTaxOffices200JSONResponse) VisitStateTaxOfficesResponse(w ht
 	return err
 }
 
-type StateTaxOffices401JSONResponse struct{ UnauthorizedJSONResponse }
+type StateTaxOffices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response StateTaxOffices401JSONResponse) VisitStateTaxOfficesResponse(w http.ResponseWriter) error {
+func (response StateTaxOffices401ApplicationProblemPlusJSONResponse) VisitStateTaxOfficesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -2817,130 +2075,33 @@ func (response StateTaxOffices401JSONResponse) VisitStateTaxOfficesResponse(w ht
 	return err
 }
 
-type StateTaxOffices422JSONResponse struct{ RejectedJSONResponse }
+type StateTaxOffices422ApplicationProblemPlusJSONResponse struct {
+	RejectedApplicationProblemPlusJSONResponse
+}
 
-func (response StateTaxOffices422JSONResponse) VisitStateTaxOfficesResponse(w http.ResponseWriter) error {
+func (response StateTaxOffices422ApplicationProblemPlusJSONResponse) VisitStateTaxOfficesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type StateTaxOffices500JSONResponse struct{ FailedJSONResponse }
+type StateTaxOffices500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response StateTaxOffices500JSONResponse) VisitStateTaxOfficesResponse(w http.ResponseWriter) error {
+func (response StateTaxOffices500ApplicationProblemPlusJSONResponse) VisitStateTaxOfficesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxNumberRequestObject struct {
-	Body *TaxNumberJSONRequestBody
-}
-
-type TaxNumberResponseObject interface {
-	VisitTaxNumberResponse(w http.ResponseWriter) error
-}
-
-type TaxNumber200JSONResponse TaxNumber
-
-func (response TaxNumber200JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxNumber400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response TaxNumber400JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxNumber401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response TaxNumber401JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxNumber413JSONResponse struct{ TooLargeJSONResponse }
-
-func (response TaxNumber413JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(413)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxNumber422JSONResponse struct{ RejectedJSONResponse }
-
-func (response TaxNumber422JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxNumber500JSONResponse struct{ FailedJSONResponse }
-
-func (response TaxNumber500JSONResponse) VisitTaxNumberResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -2968,29 +2129,33 @@ func (response ConvertTaxNumber200JSONResponse) VisitConvertTaxNumberResponse(w 
 	return err
 }
 
-type ConvertTaxNumber400JSONResponse struct{ BadRequestJSONResponse }
+type ConvertTaxNumber400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
 
-func (response ConvertTaxNumber400JSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
+func (response ConvertTaxNumber400ApplicationProblemPlusJSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ConvertTaxNumber401JSONResponse struct{ UnauthorizedJSONResponse }
+type ConvertTaxNumber401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response ConvertTaxNumber401JSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
+func (response ConvertTaxNumber401ApplicationProblemPlusJSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -3005,188 +2170,49 @@ func (response ConvertTaxNumber401JSONResponse) VisitConvertTaxNumberResponse(w 
 	return err
 }
 
-type ConvertTaxNumber413JSONResponse struct{ TooLargeJSONResponse }
+type ConvertTaxNumber413ApplicationProblemPlusJSONResponse struct {
+	TooLargeApplicationProblemPlusJSONResponse
+}
 
-func (response ConvertTaxNumber413JSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
+func (response ConvertTaxNumber413ApplicationProblemPlusJSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.TooLargeApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ConvertTaxNumber422JSONResponse struct{ RejectedJSONResponse }
+type ConvertTaxNumber422ApplicationProblemPlusJSONResponse struct {
+	RejectedApplicationProblemPlusJSONResponse
+}
 
-func (response ConvertTaxNumber422JSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
+func (response ConvertTaxNumber422ApplicationProblemPlusJSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type ConvertTaxNumber500JSONResponse struct{ FailedJSONResponse }
+type ConvertTaxNumber500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response ConvertTaxNumber500JSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
+func (response ConvertTaxNumber500ApplicationProblemPlusJSONResponse) VisitConvertTaxNumberResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOfficesRequestObject struct {
-	Params TaxOfficesParams
-}
-
-type TaxOfficesResponseObject interface {
-	VisitTaxOfficesResponse(w http.ResponseWriter) error
-}
-
-type TaxOffices200JSONResponse []TaxOfficeEntry
-
-func (response TaxOffices200JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOffices400JSONResponse struct{ BadRequestJSONResponse }
-
-func (response TaxOffices400JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOffices401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response TaxOffices401JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOffices422JSONResponse struct{ RejectedJSONResponse }
-
-func (response TaxOffices422JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOffices500JSONResponse struct{ FailedJSONResponse }
-
-func (response TaxOffices500JSONResponse) VisitTaxOfficesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOfficeStatesRequestObject struct {
-}
-
-type TaxOfficeStatesResponseObject interface {
-	VisitTaxOfficeStatesResponse(w http.ResponseWriter) error
-}
-
-type TaxOfficeStates200JSONResponse []TaxOfficeEntry
-
-func (response TaxOfficeStates200JSONResponse) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOfficeStates401JSONResponse struct{ UnauthorizedJSONResponse }
-
-func (response TaxOfficeStates401JSONResponse) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.WWWAuthenticate != nil {
-		{
-			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
-			if err != nil {
-				return fmt.Errorf("error styling response header WWW-Authenticate: %w", err)
-			}
-			w.Header().Set("WWW-Authenticate", v)
-		}
-	}
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type TaxOfficeStates500JSONResponse struct{ FailedJSONResponse }
-
-func (response TaxOfficeStates500JSONResponse) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -3214,15 +2240,17 @@ func (response TaxOffice200JSONResponse) VisitTaxOfficeResponse(w http.ResponseW
 	return err
 }
 
-type TaxOffice401JSONResponse struct{ UnauthorizedJSONResponse }
+type TaxOffice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response TaxOffice401JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+func (response TaxOffice401ApplicationProblemPlusJSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -3237,43 +2265,47 @@ func (response TaxOffice401JSONResponse) VisitTaxOfficeResponse(w http.ResponseW
 	return err
 }
 
-type TaxOffice404JSONResponse Error
+type TaxOffice404ApplicationProblemPlusJSONResponse Error
 
-func (response TaxOffice404JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+func (response TaxOffice404ApplicationProblemPlusJSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type TaxOffice422JSONResponse struct{ RejectedJSONResponse }
+type TaxOffice422ApplicationProblemPlusJSONResponse struct {
+	RejectedApplicationProblemPlusJSONResponse
+}
 
-func (response TaxOffice422JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+func (response TaxOffice422ApplicationProblemPlusJSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.RejectedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.RejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type TaxOffice500JSONResponse struct{ FailedJSONResponse }
+type TaxOffice500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response TaxOffice500JSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
+func (response TaxOffice500ApplicationProblemPlusJSONResponse) VisitTaxOfficeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -3300,15 +2332,17 @@ func (response TestTaxOffices200JSONResponse) VisitTestTaxOfficesResponse(w http
 	return err
 }
 
-type TestTaxOffices401JSONResponse struct{ UnauthorizedJSONResponse }
+type TestTaxOffices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response TestTaxOffices401JSONResponse) VisitTestTaxOfficesResponse(w http.ResponseWriter) error {
+func (response TestTaxOffices401ApplicationProblemPlusJSONResponse) VisitTestTaxOfficesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -3323,15 +2357,17 @@ func (response TestTaxOffices401JSONResponse) VisitTestTaxOfficesResponse(w http
 	return err
 }
 
-type TestTaxOffices500JSONResponse struct{ FailedJSONResponse }
+type TestTaxOffices500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response TestTaxOffices500JSONResponse) VisitTestTaxOfficesResponse(w http.ResponseWriter) error {
+func (response TestTaxOffices500ApplicationProblemPlusJSONResponse) VisitTestTaxOfficesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -3358,15 +2394,17 @@ func (response Version200JSONResponse) VisitVersionResponse(w http.ResponseWrite
 	return err
 }
 
-type Version401JSONResponse struct{ UnauthorizedJSONResponse }
+type Version401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
 
-func (response Version401JSONResponse) VisitVersionResponse(w http.ResponseWriter) error {
+func (response Version401ApplicationProblemPlusJSONResponse) VisitVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	if response.Headers.WWWAuthenticate != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "WWW-Authenticate", *response.Headers.WWWAuthenticate, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -3381,15 +2419,17 @@ func (response Version401JSONResponse) VisitVersionResponse(w http.ResponseWrite
 	return err
 }
 
-type Version500JSONResponse struct{ FailedJSONResponse }
+type Version500ApplicationProblemPlusJSONResponse struct {
+	FailedApplicationProblemPlusJSONResponse
+}
 
-func (response Version500JSONResponse) VisitVersionResponse(w http.ResponseWriter) error {
+func (response Version500ApplicationProblemPlusJSONResponse) VisitVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.FailedJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.FailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
@@ -3397,19 +2437,9 @@ func (response Version500JSONResponse) VisitVersionResponse(w http.ResponseWrite
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// Certificate Open a software certificate and read its properties.
-	// (POST /certificate)
-	//
-	// Deprecated: Use POST /certificates/inspect; removed in 2.0.
-	Certificate(ctx context.Context, request CertificateRequestObject) (CertificateResponseObject, error)
 	// InspectCertificate Open a software certificate and read its properties.
 	// (POST /certificates/inspect)
 	InspectCertificate(ctx context.Context, request InspectCertificateRequestObject) (InspectCertificateResponseObject, error)
-	// Check Check an identifier formally, as ERiC does before sending.
-	// (POST /check)
-	//
-	// Deprecated: Use POST /identifiers/check; removed in 2.0.
-	Check(ctx context.Context, request CheckRequestObject) (CheckResponseObject, error)
 	// DecryptData Decrypt data fetched with ElsterDatenabholung.
 	// (POST /data-retrieval/decrypt)
 	DecryptData(ctx context.Context, request DecryptDataRequestObject) (DecryptDataResponseObject, error)
@@ -3425,11 +2455,6 @@ type StrictServerInterface interface {
 	// DataTypeSelectionLists The selection lists of a data type version's open enumeration fields.
 	// (GET /data-types/{dataTypeVersion}/selection-lists)
 	DataTypeSelectionLists(ctx context.Context, request DataTypeSelectionListsRequestObject) (DataTypeSelectionListsResponseObject, error)
-	// Decrypt Decrypt data fetched with ElsterDatenabholung.
-	// (POST /decrypt)
-	//
-	// Deprecated: Use POST /data-retrieval/decrypt; removed in 2.0.
-	Decrypt(ctx context.Context, request DecryptRequestObject) (DecryptResponseObject, error)
 
 	// (GET /healthz)
 	Health(ctx context.Context, request HealthRequestObject) (HealthResponseObject, error)
@@ -3442,40 +2467,15 @@ type StrictServerInterface interface {
 
 	// (GET /openapi.yaml)
 	Spec(ctx context.Context, request SpecRequestObject) (SpecResponseObject, error)
-	// Process Validate a data set, optionally print it and send it.
-	// (POST /process)
-	//
-	// Deprecated: Use POST /data-sets/validate or POST /data-sets/send; removed in 2.0.
-	Process(ctx context.Context, request ProcessRequestObject) (ProcessResponseObject, error)
-	// SelectionLists The selection lists of a data type version's open enumeration fields.
-	// (GET /selection-lists/{dataTypeVersion})
-	//
-	// Deprecated: Use GET /data-types/{dataTypeVersion}/selection-lists; removed in 2.0.
-	SelectionLists(ctx context.Context, request SelectionListsRequestObject) (SelectionListsResponseObject, error)
 	// States The states' tax office numbers, the first two digits of a tax office number.
 	// (GET /states)
 	States(ctx context.Context, request StatesRequestObject) (StatesResponseObject, error)
 	// StateTaxOffices The tax offices of one state.
 	// (GET /states/{state}/tax-offices)
 	StateTaxOffices(ctx context.Context, request StateTaxOfficesRequestObject) (StateTaxOfficesResponseObject, error)
-	// TaxNumber Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
-	// (POST /tax-numbers)
-	//
-	// Deprecated: Use POST /tax-numbers/convert; removed in 2.0.
-	TaxNumber(ctx context.Context, request TaxNumberRequestObject) (TaxNumberResponseObject, error)
 	// ConvertTaxNumber Convert a tax number between ELSTER's 13-digit format and the format printed on notices.
 	// (POST /tax-numbers/convert)
 	ConvertTaxNumber(ctx context.Context, request ConvertTaxNumberRequestObject) (ConvertTaxNumberResponseObject, error)
-	// TaxOffices The tax offices of one state, or the test tax offices.
-	// (GET /tax-offices)
-	//
-	// Deprecated: Use GET /states/{state}/tax-offices or GET /test-tax-offices; removed in 2.0.
-	TaxOffices(ctx context.Context, request TaxOfficesRequestObject) (TaxOfficesResponseObject, error)
-	// TaxOfficeStates The states' tax office numbers, the first two digits of a tax office number.
-	// (GET /tax-offices/states)
-	//
-	// Deprecated: Use GET /states; removed in 2.0.
-	TaxOfficeStates(ctx context.Context, request TaxOfficeStatesRequestObject) (TaxOfficeStatesResponseObject, error)
 	// TaxOffice A tax office's addresses, contacts and bank accounts.
 	// (GET /tax-offices/{number})
 	TaxOffice(ctx context.Context, request TaxOfficeRequestObject) (TaxOfficeResponseObject, error)
@@ -3529,37 +2529,6 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
-// Certificate operation middleware
-func (sh *strictHandler) Certificate(w http.ResponseWriter, r *http.Request) {
-	var request CertificateRequestObject
-
-	var body CertificateJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.Certificate(ctx, request.(CertificateRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "Certificate")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CertificateResponseObject); ok {
-		if err := validResponse.VisitCertificateResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // InspectCertificate operation middleware
 func (sh *strictHandler) InspectCertificate(w http.ResponseWriter, r *http.Request) {
 	var request InspectCertificateRequestObject
@@ -3584,37 +2553,6 @@ func (sh *strictHandler) InspectCertificate(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InspectCertificateResponseObject); ok {
 		if err := validResponse.VisitInspectCertificateResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// Check operation middleware
-func (sh *strictHandler) Check(w http.ResponseWriter, r *http.Request) {
-	var request CheckRequestObject
-
-	var body CheckJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.Check(ctx, request.(CheckRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "Check")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CheckResponseObject); ok {
-		if err := validResponse.VisitCheckResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3773,37 +2711,6 @@ func (sh *strictHandler) DataTypeSelectionLists(w http.ResponseWriter, r *http.R
 	}
 }
 
-// Decrypt operation middleware
-func (sh *strictHandler) Decrypt(w http.ResponseWriter, r *http.Request) {
-	var request DecryptRequestObject
-
-	var body DecryptJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.Decrypt(ctx, request.(DecryptRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "Decrypt")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DecryptResponseObject); ok {
-		if err := validResponse.VisitDecryptResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // Health operation middleware
 func (sh *strictHandler) Health(w http.ResponseWriter, r *http.Request) {
 	var request HealthRequestObject
@@ -3907,64 +2814,6 @@ func (sh *strictHandler) Spec(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Process operation middleware
-func (sh *strictHandler) Process(w http.ResponseWriter, r *http.Request) {
-	var request ProcessRequestObject
-
-	var body ProcessJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.Process(ctx, request.(ProcessRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "Process")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ProcessResponseObject); ok {
-		if err := validResponse.VisitProcessResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// SelectionLists operation middleware
-func (sh *strictHandler) SelectionLists(w http.ResponseWriter, r *http.Request, dataTypeVersion string, params SelectionListsParams) {
-	var request SelectionListsRequestObject
-
-	request.DataTypeVersion = dataTypeVersion
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.SelectionLists(ctx, request.(SelectionListsRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SelectionLists")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SelectionListsResponseObject); ok {
-		if err := validResponse.VisitSelectionListsResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // States operation middleware
 func (sh *strictHandler) States(w http.ResponseWriter, r *http.Request) {
 	var request StatesRequestObject
@@ -4015,37 +2864,6 @@ func (sh *strictHandler) StateTaxOffices(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// TaxNumber operation middleware
-func (sh *strictHandler) TaxNumber(w http.ResponseWriter, r *http.Request) {
-	var request TaxNumberRequestObject
-
-	var body TaxNumberJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.TaxNumber(ctx, request.(TaxNumberRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "TaxNumber")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(TaxNumberResponseObject); ok {
-		if err := validResponse.VisitTaxNumberResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // ConvertTaxNumber operation middleware
 func (sh *strictHandler) ConvertTaxNumber(w http.ResponseWriter, r *http.Request) {
 	var request ConvertTaxNumberRequestObject
@@ -4070,56 +2888,6 @@ func (sh *strictHandler) ConvertTaxNumber(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConvertTaxNumberResponseObject); ok {
 		if err := validResponse.VisitConvertTaxNumberResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// TaxOffices operation middleware
-func (sh *strictHandler) TaxOffices(w http.ResponseWriter, r *http.Request, params TaxOfficesParams) {
-	var request TaxOfficesRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.TaxOffices(ctx, request.(TaxOfficesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "TaxOffices")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(TaxOfficesResponseObject); ok {
-		if err := validResponse.VisitTaxOfficesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// TaxOfficeStates operation middleware
-func (sh *strictHandler) TaxOfficeStates(w http.ResponseWriter, r *http.Request) {
-	var request TaxOfficeStatesRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.TaxOfficeStates(ctx, request.(TaxOfficeStatesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "TaxOfficeStates")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(TaxOfficeStatesResponseObject); ok {
-		if err := validResponse.VisitTaxOfficeStatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

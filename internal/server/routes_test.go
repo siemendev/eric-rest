@@ -3,17 +3,14 @@ package server
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/siemendev/eric-rest/api"
-	"github.com/siemendev/eric-rest/internal/eric"
 )
 
 // ustva2026 is a data set that names its datenartVersion, UStVA_2026.
@@ -46,16 +43,13 @@ func decoded(t *testing.T, b []byte) map[string]any {
 
 func TestValidateDataSet(t *testing.T) {
 	f := &fakeERiC{}
-	status, h, b := raw(t, newServer(t, f), "POST", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":`+jsonString(withoutMarker)+`}`)
+	status, _, b := raw(t, newServer(t, f), "POST", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":`+jsonString(withoutMarker)+`}`)
 	out := decoded(t, b)
 	if status != 200 || f.got.Send || f.cert != nil || f.got.DataTypeVersion != "UStVA_2026" {
 		t.Fatalf("status %d out %v req %+v", status, out, f.got)
 	}
-	if _, ok := out["ok"]; ok || out["code"] != float64(0) {
+	if out["code"] != float64(0) {
 		t.Errorf("body %s", b)
-	}
-	if h.Get("Deprecation") != "" || h.Get("Link") != "" {
-		t.Errorf("a current route is marked deprecated: %v", h)
 	}
 }
 
@@ -71,7 +65,7 @@ func TestValidateDataSetWithPreview(t *testing.T) {
 func TestValidationErrorsAre422WithFindings(t *testing.T) {
 	f := &fakeERiC{code: 610001002, result: findingsResult}
 	status, h, b := raw(t, newServer(t, f), "POST", "/data-sets/validate", `{"xml":`+jsonString(ustva2026)+`}`)
-	if status != 422 || h.Get("Content-Type") != "application/json" {
+	if status != 422 || h.Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("status %d: %s", status, b)
 	}
 	var got api.RejectedDataSet
@@ -216,7 +210,7 @@ func TestPrintDataSetFailures(t *testing.T) {
 }
 
 func TestDataTypeVersionIsDerived(t *testing.T) {
-	for _, path := range []string{"/process", "/data-sets/validate", "/data-sets/print"} {
+	for _, path := range []string{"/data-sets/validate", "/data-sets/print"} {
 		t.Run(path, func(t *testing.T) {
 			f := &fakeERiC{pdf: []byte("%PDF")}
 			status, _, b := raw(t, newServer(t, f), "POST", path, `{"xml":`+jsonString(ustva2026)+`}`)
@@ -224,15 +218,6 @@ func TestDataTypeVersionIsDerived(t *testing.T) {
 				t.Fatalf("status %d: %s, request %+v", status, b, f.got)
 			}
 		})
-	}
-}
-
-func TestProcessPassesAGivenDataTypeVersionOn(t *testing.T) {
-	f := &fakeERiC{}
-	body := `{"dataTypeVersion":"UStVA_2025","xml":` + jsonString(ustva2026) + `}`
-	w := answer(newServer(t, f), httptest.NewRequest(http.MethodPost, "/process", strings.NewReader(body)))
-	if w.Code != 200 || f.got == nil || f.got.DataTypeVersion != "UStVA_2025" {
-		t.Fatalf("status %d, ERiC got %+v", w.Code, f.got)
 	}
 }
 
@@ -244,7 +229,6 @@ func TestDataTypeVersionMustFit(t *testing.T) {
 		{"contradicts on send", "/data-sets/send", sendBodyFor(ustva2026, `,"dataTypeVersion":"ESt_2026"`), "contradicts the data set"},
 		{"contradicts on print", "/data-sets/print", `{"dataTypeVersion":"UStVA_2025","xml":` + jsonString(ustva2026) + `}`, "contradicts the data set"},
 		{"not derivable", "/data-sets/validate", `{"xml":` + jsonString(withoutMarker) + `}`, "dataTypeVersion is required"},
-		{"not derivable on /process", "/process", `{"xml":` + jsonString(withoutMarker) + `}`, "dataTypeVersion is required"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -319,112 +303,34 @@ func TestDeriveDataTypeVersion(t *testing.T) {
 	}
 }
 
-func TestDeprecatedRoutesNameTheirSuccessors(t *testing.T) {
-	cases := []struct{ method, path, body, link string }{
-		{"POST", "/process", `{"dataTypeVersion":"UStVA_2026","xml":` + jsonString(withMarker) + `}`, `</data-sets/validate>; rel="successor-version", </data-sets/send>; rel="successor-version"`},
-		{"POST", "/check", `{"kind":"iban","value":"x"}`, `</identifiers/check>; rel="successor-version"`},
-		{"POST", "/tax-numbers", `{"elster":"9181081508155"}`, `</tax-numbers/convert>; rel="successor-version"`},
-		{"GET", "/tax-offices/states", "", `</states>; rel="successor-version"`},
-		{"GET", "/tax-offices?state=28", "", `</states/28/tax-offices>; rel="successor-version"`},
-		{"GET", "/tax-offices?test=true", "", `</test-tax-offices>; rel="successor-version"`},
-		{"GET", "/tax-offices", "", `</states>; rel="successor-version", </test-tax-offices>; rel="successor-version"`},
-		{"GET", "/selection-lists/ESt_2025", "", `</data-types/ESt_2025/selection-lists>; rel="successor-version"`},
-		{"GET", "/selection-lists/ESt_2025?field=%2FAUS%3E", "", `</data-types/ESt_2025/selection-lists?field=%2FAUS%3E>; rel="successor-version"`},
-		{"POST", "/certificate", `{"certificate":"cGZ4","pin":"1"}`, `</certificates/inspect>; rel="successor-version"`},
-		{"POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, `</data-retrieval/decrypt>; rel="successor-version"`},
-	}
-	for _, c := range cases {
-		t.Run(c.method+" "+c.path, func(t *testing.T) {
-			s, log := logged(&fakeERiC{}, slog.LevelDebug)
-			s.TmpDir = t.TempDir()
-			_, h, _ := raw(t, s, c.method, c.path, c.body)
-			if h.Get("Deprecation") != "@1796601600" || h.Get("Link") != c.link {
-				t.Errorf("Deprecation %q, Link %q", h.Get("Deprecation"), h.Get("Link"))
-			}
-			if !strings.Contains(log.String(), `"msg":"deprecated route"`) {
-				t.Errorf("not logged: %s", log)
-			}
-		})
-	}
-}
-
-// TestOldAndNewRoutesAnswerAlike keeps the deprecated routes and their successors on one implementation: the same
-// ERiC answer gives the same status and body.
-func TestOldAndNewRoutesAnswerAlike(t *testing.T) {
-	offices := `<FinanzamtLandNummern><FinanzamtLand><FinanzamtLandNummer>28</FinanzamtLandNummer><Name>Baden-Württemberg</Name></FinanzamtLand></FinanzamtLandNummern>`
-	officeList := `<Finanzaemter><Finanzamt><BuFaNummer>2806</BuFaNummer><Name>Freiburg-Stadt</Name></Finanzamt></Finanzaemter>`
-	fakes := map[string]func() *fakeERiC{
-		"ok": func() *fakeERiC {
-			return &fakeERiC{out: map[string]string{
-				"FormatTaxNumber": "181/815/08155", "ElsterTaxNumber": "9181081508155",
-				"TaxOfficeStates": offices, "TaxOffices": officeList, "TestTaxOffices": officeList,
-				"SelectionLists":     `<AuswahlListen><AuswahlListe><Feldkennung>/A</Feldkennung><ListenElement>x</ListenElement></AuswahlListe></AuswahlListen>`,
-				"CertificateDetails": `<EricHoleZertifikatEigenschaften><Signaturzertifikateigenschaften><TokenTyp>Software</TokenTyp></Signaturzertifikateigenschaften></EricHoleZertifikatEigenschaften>`,
-				"Decode":             "<Datenpaket/>",
-			}}
-		},
-		"rejected": func() *fakeERiC { return &fakeERiC{err: &eric.Error{Code: 610001034, Message: "abgelehnt"}} },
-		"no data":  func() *fakeERiC { return &fakeERiC{err: &eric.Error{Code: codeNoData, Message: "keine Daten"}} },
-		"broken":   func() *fakeERiC { return &fakeERiC{err: errors.New("ERiC is gone")} },
-	}
-	pairs := []struct{ method, old, new, body string }{
-		{"POST", "/check", "/identifiers/check", `{"kind":"iban","value":"DE02120300000000202051"}`},
-		{"POST", "/check", "/identifiers/check", `{"kind":"vat","value":"x"}`},
-		{"POST", "/tax-numbers", "/tax-numbers/convert", `{"notice":"181/815/08155","state":"91"}`},
-		{"POST", "/tax-numbers", "/tax-numbers/convert", `{}`},
-		{"GET", "/tax-offices/states", "/states", ""},
-		{"GET", "/tax-offices?state=28", "/states/28/tax-offices", ""},
-		{"GET", "/tax-offices?test=true", "/test-tax-offices", ""},
-		{"GET", "/selection-lists/ESt_2025?field=%2FA", "/data-types/ESt_2025/selection-lists?field=%2FA", ""},
-		{"POST", "/certificate", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`},
-		{"POST", "/certificate", "/certificates/inspect", `{"certificate":"","pin":"1"}`},
-		{"POST", "/decrypt", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`},
-	}
-	for name, fake := range fakes {
-		for _, p := range pairs {
-			t.Run(name+" "+p.new, func(t *testing.T) {
-				oldFake, newFake := fake(), fake()
-				oldStatus, _, oldBody := raw(t, newServer(t, oldFake), p.method, p.old, p.body)
-				newStatus, _, newBody := raw(t, newServer(t, newFake), p.method, p.new, p.body)
-				if oldStatus != newStatus || !bytes.Equal(oldBody, newBody) {
-					t.Errorf("%s: %d %s\n%s: %d %s", p.old, oldStatus, oldBody, p.new, newStatus, newBody)
-				}
-				if !slices.Equal(oldFake.calls, newFake.calls) {
-					t.Errorf("ERiC calls %v, %v", oldFake.calls, newFake.calls)
-				}
-			})
-		}
-	}
-}
-
-// TestProcessAnswersAsBefore pins /process to its 1.0 answers: 200 with ok false for findings and a rejected send.
-func TestProcessAnswersAsBefore(t *testing.T) {
-	cases := []struct {
-		name string
-		f    *fakeERiC
-		body string
-		keys []string
+func TestOneZeroRoutesAreGone(t *testing.T) {
+	routes := []struct {
+		method, path string
+		status       int
 	}{
-		{"findings", &fakeERiC{code: 610001002, result: findingsResult}, `{"dataTypeVersion":"UStVA_2026","xml":` + jsonString(withoutMarker) + `}`, []string{"code", "findings", "ok", "result"}},
-		{"rejected send", &fakeERiC{code: 610101292, server: rejectedAnswer}, sendBody, []string{"code", "ok", "server", "serverResponse", "ticket"}},
+		{"POST", "/process", 404},
+		{"POST", "/check", 404},
+		{"POST", "/tax-numbers", 404},
+		{"GET", "/tax-offices?state=28", 404},
+		{"GET", "/tax-offices?test=true", 404},
+		{"GET", "/selection-lists/ESt_2025", 404},
+		{"POST", "/certificate", 404},
+		{"POST", "/decrypt", 404},
+		{"POST", "/tax-offices/states", 405},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			status, _, b := raw(t, newServer(t, c.f), "POST", "/process", c.body)
-			out := decoded(t, b)
-			var keys []string
-			for k := range out {
-				keys = append(keys, k)
-			}
-			slices.Sort(keys)
-			if status != 200 || out["ok"] != false || !slices.Equal(keys, c.keys) {
-				t.Errorf("status %d, keys %v: %s", status, keys, b)
+	for _, r := range routes {
+		t.Run(r.method+" "+r.path, func(t *testing.T) {
+			f := &fakeERiC{}
+			w := answer(newServer(t, f), httptest.NewRequest(r.method, r.path, strings.NewReader("{}")))
+			checkProblem(t, w, r.status, problemType{}, 0)
+			if f.calls != nil {
+				t.Errorf("ERiC was called: %v", f.calls)
 			}
 		})
 	}
 }
 
-func TestNewRoutesNeedAuthAndKeepTheBodyLimit(t *testing.T) {
+func TestRoutesNeedAuthAndKeepTheBodyLimit(t *testing.T) {
 	routes := []struct{ method, path string }{
 		{"POST", "/data-sets/validate"}, {"POST", "/data-sets/send"}, {"POST", "/data-sets/print"},
 		{"POST", "/identifiers/check"}, {"POST", "/tax-numbers/convert"}, {"GET", "/states"},

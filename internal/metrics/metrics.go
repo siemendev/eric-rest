@@ -20,7 +20,7 @@ const (
 	ResultCancelled = "cancelled"
 )
 
-// maxCodes bounds the code label of eric_process_results_total; codes seen after that count as "other".
+// maxCodes bounds the code label of eric_rest_data_set_results_total; codes seen after that count as "other".
 const maxCodes = 100
 
 // Metrics is safe for concurrent use. A nil *Metrics records nothing.
@@ -31,7 +31,7 @@ type Metrics struct {
 	requestDuration *prometheus.HistogramVec
 	calls           *prometheus.CounterVec
 	callDuration    *prometheus.HistogramVec
-	processResults  *prometheus.CounterVec
+	dataSetResults  *prometheus.CounterVec
 	waiting         prometheus.Gauge
 	running         prometheus.Gauge
 	waited          prometheus.Histogram
@@ -61,9 +61,9 @@ func New() *Metrics {
 			Help:    "Time an ERiC call took, waiting in the queue included, by operation.",
 			Buckets: []float64{.001, .005, .01, .025, .05, .1, .25, .5, 1, 2.5, 5, 10, 30, 60},
 		}, []string{"operation"}),
-		processResults: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "eric_rest_eric_process_results_total",
-			Help: "Return codes of ERiC's processing behind /process; 0 is success.",
+		dataSetResults: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "eric_rest_data_set_results_total",
+			Help: "Return codes of ERiC's processing of a data set on the /data-sets routes; 0 is success.",
 		}, []string{"code"}),
 		waiting: prometheus.NewGauge(prometheus.GaugeOpts{
 			Name: "eric_rest_eric_queue_waiting",
@@ -83,7 +83,7 @@ func New() *Metrics {
 	m.registry.MustRegister(
 		collectors.NewGoCollector(),
 		collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}),
-		m.requests, m.requestDuration, m.calls, m.callDuration, m.processResults, m.waiting, m.running, m.waited,
+		m.requests, m.requestDuration, m.calls, m.callDuration, m.dataSetResults, m.waiting, m.running, m.waited,
 	)
 	return m
 }
@@ -111,8 +111,8 @@ func (m *Metrics) Call(operation, result string, d time.Duration) {
 	m.callDuration.WithLabelValues(operation).Observe(d.Seconds())
 }
 
-// ProcessResult counts one return code of ERiC's processing.
-func (m *Metrics) ProcessResult(code int32) {
+// DataSetResult counts one return code of ERiC's processing of a data set.
+func (m *Metrics) DataSetResult(code int32) {
 	if m == nil {
 		return
 	}
@@ -123,7 +123,7 @@ func (m *Metrics) ProcessResult(code int32) {
 		label = strconv.FormatInt(int64(code), 10)
 	}
 	m.mu.Unlock()
-	m.processResults.WithLabelValues(label).Inc()
+	m.dataSetResults.WithLabelValues(label).Inc()
 }
 
 // Enqueued, Started, Abandoned and Finished follow a job through ERiC's queue; they make Metrics an eric.Observer.

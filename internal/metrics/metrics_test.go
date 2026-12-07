@@ -36,17 +36,17 @@ func TestQueue(t *testing.T) {
 	}
 }
 
-func TestProcessCodesAreBounded(t *testing.T) {
+func TestDataSetCodesAreBounded(t *testing.T) {
 	m := New()
 	for code := range int32(maxCodes + 20) {
-		m.ProcessResult(code)
+		m.DataSetResult(code)
 	}
-	m.ProcessResult(1)
+	m.DataSetResult(1)
 	out := scrape(t, m)
-	if got := strings.Count(out, "eric_rest_eric_process_results_total{"); got != maxCodes+1 {
+	if got := strings.Count(out, "eric_rest_data_set_results_total{"); got != maxCodes+1 {
 		t.Fatalf("%d series", got)
 	}
-	if !strings.Contains(out, `eric_rest_eric_process_results_total{code="other"} 20`) || !strings.Contains(out, `eric_rest_eric_process_results_total{code="1"} 2`) {
+	if !strings.Contains(out, `eric_rest_data_set_results_total{code="other"} 20`) || !strings.Contains(out, `eric_rest_data_set_results_total{code="1"} 2`) {
 		t.Fatal(out)
 	}
 }
@@ -55,7 +55,7 @@ func TestNilRecordsNothing(_ *testing.T) {
 	var m *Metrics
 	m.Request("/", "GET", 200, time.Second)
 	m.Call("version", ResultOK, time.Second)
-	m.ProcessResult(0)
+	m.DataSetResult(0)
 	m.Enqueued()
 	m.Started(0)
 	m.Abandoned(0)

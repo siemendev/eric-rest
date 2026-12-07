@@ -86,14 +86,6 @@ var checks = map[api.CheckRequestKind]eric.Check{
 	api.CheckRequestKindEwAz:            eric.CheckEWAz,
 }
 
-func (s *Server) Check(ctx context.Context, request api.CheckRequestObject) (api.CheckResponseObject, error) {
-	out, p := s.check(ctx, request.Body)
-	if p != nil {
-		return *p, nil
-	}
-	return api.Check200JSONResponse(out), nil
-}
-
 func (s *Server) CheckIdentifier(ctx context.Context, request api.CheckIdentifierRequestObject) (api.CheckIdentifierResponseObject, error) {
 	out, p := s.check(ctx, request.Body)
 	if p != nil {
@@ -139,14 +131,6 @@ func (s *Server) answered(ctx context.Context, err error) *problem {
 	}
 	p := failed(err)
 	return &p
-}
-
-func (s *Server) TaxNumber(ctx context.Context, request api.TaxNumberRequestObject) (api.TaxNumberResponseObject, error) {
-	out, p := s.taxNumber(ctx, request.Body)
-	if p != nil {
-		return *p, nil
-	}
-	return api.TaxNumber200JSONResponse(out), nil
 }
 
 func (s *Server) ConvertTaxNumber(ctx context.Context, request api.ConvertTaxNumberRequestObject) (api.ConvertTaxNumberResponseObject, error) {
@@ -217,14 +201,6 @@ func parseOffices(data string) ([]api.TaxOfficeEntry, error) {
 	return l.entries(), nil
 }
 
-func (s *Server) TaxOfficeStates(ctx context.Context, _ api.TaxOfficeStatesRequestObject) (api.TaxOfficeStatesResponseObject, error) {
-	list, p := s.states(ctx)
-	if p != nil {
-		return *p, nil
-	}
-	return api.TaxOfficeStates200JSONResponse(list), nil
-}
-
 func (s *Server) States(ctx context.Context, _ api.StatesRequestObject) (api.StatesResponseObject, error) {
 	list, p := s.states(ctx)
 	if p != nil {
@@ -243,18 +219,6 @@ func (s *Server) states(ctx context.Context) ([]api.TaxOfficeEntry, *problem) {
 		return fail[[]api.TaxOfficeEntry](failed(err))
 	}
 	return offices(out)
-}
-
-func (s *Server) TaxOffices(ctx context.Context, request api.TaxOfficesRequestObject) (api.TaxOfficesResponseObject, error) {
-	state, test := value(request.Params.State), request.Params.Test != nil && *request.Params.Test
-	if (state == "") == !test {
-		return badRequest("either state or test=true is required"), nil
-	}
-	list, p := s.taxOffices(ctx, state, test)
-	if p != nil {
-		return *p, nil
-	}
-	return api.TaxOffices200JSONResponse(list), nil
 }
 
 func (s *Server) StateTaxOffices(ctx context.Context, request api.StateTaxOfficesRequestObject) (api.StateTaxOfficesResponseObject, error) {
@@ -362,14 +326,6 @@ func (s *Server) TaxOffice(ctx context.Context, request api.TaxOfficeRequestObje
 	return res, nil
 }
 
-func (s *Server) SelectionLists(ctx context.Context, request api.SelectionListsRequestObject) (api.SelectionListsResponseObject, error) {
-	lists, p := s.selectionLists(ctx, request.DataTypeVersion, value(request.Params.Field))
-	if p != nil {
-		return *p, nil
-	}
-	return api.SelectionLists200JSONResponse(lists), nil
-}
-
 func (s *Server) DataTypeSelectionLists(ctx context.Context, request api.DataTypeSelectionListsRequestObject) (api.DataTypeSelectionListsResponseObject, error) {
 	lists, p := s.selectionLists(ctx, request.DataTypeVersion, value(request.Params.Field))
 	if p != nil {
@@ -404,14 +360,6 @@ func (s *Server) selectionLists(ctx context.Context, dataTypeVersion, field stri
 		res = append(res, api.SelectionList{Field: l.Field, Values: values})
 	}
 	return res, nil
-}
-
-func (s *Server) Certificate(ctx context.Context, request api.CertificateRequestObject) (api.CertificateResponseObject, error) {
-	out, p := s.certificate(ctx, request.Body)
-	if p != nil {
-		return *p, nil
-	}
-	return api.Certificate200JSONResponse(out), nil
 }
 
 func (s *Server) InspectCertificate(ctx context.Context, request api.InspectCertificateRequestObject) (api.InspectCertificateResponseObject, error) {
@@ -505,14 +453,6 @@ func asn1Time(v string) *time.Time {
 		}
 	}
 	return nil
-}
-
-func (s *Server) Decrypt(ctx context.Context, request api.DecryptRequestObject) (api.DecryptResponseObject, error) {
-	out, p := s.decrypt(ctx, request.Body)
-	if p != nil {
-		return *p, nil
-	}
-	return api.Decrypt200JSONResponse(out), nil
 }
 
 func (s *Server) DecryptData(ctx context.Context, request api.DecryptDataRequestObject) (api.DecryptDataResponseObject, error) {
