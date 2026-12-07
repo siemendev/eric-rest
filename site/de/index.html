@@ -102,23 +102,22 @@
 
 <section>
   <h2>Eine Anfrage, eine Antwort</h2>
-  <p class="intro"><code>POST /process</code> prüft einen Datensatz, druckt ihn auf Wunsch und sendet ihn. Die Antwort enthält den Rückgabecode von ERiC, seine Prüfergebnisse und die Antwort des Servers der Finanzverwaltung.</p>
+  <p class="intro"><code>POST /data-sets/send</code> prüft einen Datensatz, druckt ihn auf Wunsch und sendet ihn. Die Antwort enthält das Transferticket, die Prüfergebnisse von ERiC und die Antwort des Servers der Finanzverwaltung als JSON; einen Datensatz, den ERiC ablehnt, beantwortet es mit <code>422</code> und seinen Prüfergebnissen. <code>/data-sets/validate</code> prüft nur, <code>/data-sets/print</code> antwortet mit dem PDF selbst.</p>
   <div class="split">
     <div><h3>Anfrage</h3><pre>{
-  <span class="k">"dataTypeVersion"</span>: <span class="s">"UStVA_2026"</span>,
   <span class="k">"xml"</span>: <span class="s">"&lt;Elster xmlns=…&gt;…&lt;/Elster&gt;"</span>,
   <span class="k">"pdf"</span>: true,
-  <span class="k">"send"</span>: {
-    <span class="k">"certificate"</span>: <span class="s">"MIIKZQIBAzCC…"</span>,
-    <span class="k">"pin"</span>: <span class="s">"123456"</span>
-  }
+  <span class="k">"certificate"</span>: <span class="s">"MIIKZQIBAzCC…"</span>,
+  <span class="k">"pin"</span>: <span class="s">"123456"</span>
 }</pre></div>
     <div><h3>Antwort</h3><pre>{
-  <span class="k">"ok"</span>: true,
   <span class="k">"code"</span>: 0,
-  <span class="k">"result"</span>: <span class="s">"&lt;EricBearbeitungErfolg&gt;…"</span>,
+  <span class="k">"ticket"</span>: <span class="s">"eh18kq3n5s1oafx…"</span>,
+  <span class="k">"findings"</span>: [{ <span class="k">"severity"</span>: <span class="s">"hint"</span>, <span class="k">"text"</span>: <span class="s">"…"</span> }],
+  <span class="k">"server"</span>: { <span class="k">"code"</span>: <span class="s">"0"</span>, <span class="k">"text"</span>: <span class="s">"…"</span> },
   <span class="k">"pdf"</span>: <span class="s">"JVBERi0xLjcK…"</span>,
-  <span class="k">"serverResponse"</span>: <span class="s">"&lt;Elster&gt;…&lt;TransferTicket&gt;…"</span>
+  <span class="k">"result"</span>: <span class="s">"&lt;EricBearbeitungErfolg&gt;…"</span>,
+  <span class="k">"serverResponse"</span>: <span class="s">"&lt;Elster&gt;…"</span>
 }</pre></div>
   </div>
   <p class="intro" style="margin:24px 0 0">Dazu die Hilfsfunktionen von ERiC als JSON: Prüfungen von Steuernummer, Steuer-ID und Bankverbindung, Umrechnung von Steuernummern, das Finanzamtsverzeichnis, die Auswahllisten eines Formulars und die Eigenschaften eines Zertifikats. Alles in der <a href="../api/" hreflang="en">API-Referenz</a> (englisch).</p>
@@ -129,7 +128,7 @@
   <p class="intro">Der gesamte eigene Code von eric-rest liegt im <a href="https://github.com/siemendev/eric-rest">offenen Repository</a>, du kannst also genau nachlesen, was läuft.</p>
   <div class="grid3">
     <div><h3>Zustandslos</h3><p>Zertifikat und PIN kommen mit jeder Sendeanfrage. Nichts wird auf die Platte geschrieben, nichts wird aufbewahrt.</p></div>
-    <div><h3>Keine versehentlichen Erklärungen</h3><p>Ein Datensatz ohne Testmerker, also eine echte Erklärung, wird nur mit <code>send.live: true</code> gesendet.</p></div>
+    <div><h3>Keine versehentlichen Erklärungen</h3><p>Ein Datensatz ohne Testmerker, also eine echte Erklärung, wird nur mit <code>live: true</code> gesendet.</p></div>
     <div><h3>Nachprüfbar</h3><p>ERiC wird von der Steuerverwaltung heruntergeladen und gegen einen festen SHA-256 geprüft. Jedes Release trägt eine Build-Provenance-Attestierung.</p></div>
   </div>
 </section>
