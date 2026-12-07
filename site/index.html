@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eric-rest: ERiC behind an HTTP API</title>
+<meta name="description" content="A self-hosted HTTP service with an OpenAPI contract around ERiC, the German tax administration's C library for ELSTER. Validate, print and send tax data from any language.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2313294B'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23FFCC00'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#F4F6F9; --navy:#13294B; --navy-2:#1C3963; --wire:#3A6EA5; --signal:#FFCC00; --grey:#55647A; --line:#CBD4E1;
+  --sans:"Schibsted Grotesk",system-ui,sans-serif; --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--navy);font:400 17px/1.6 var(--sans)}
+a{color:var(--wire)}
+a:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+code{font:400 .9em var(--mono)}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+
+header{display:flex;justify-content:space-between;align-items:center;height:72px}
+.brand{font:800 22px var(--sans);color:var(--navy);text-decoration:none}
+nav a{margin-left:26px;text-decoration:none;color:var(--navy);font-weight:500}
+nav a:hover{color:var(--wire)}
+
+.hero{padding:56px 0 24px}
+.hero h1{font:800 clamp(44px,6.4vw,84px)/.98 var(--sans);letter-spacing:-.025em;margin:0;max-width:13em}
+.hero p{font-size:21px;color:var(--grey);max-width:34em;margin:24px 0 0}
+.hero .actions{margin-top:32px}
+
+.btn{display:inline-block;padding:14px 22px;background:var(--signal);color:var(--navy);font-weight:700;text-decoration:none;border:1.5px solid var(--signal)}
+.btn:hover{background:#FFD836}
+.btn.ghost{background:transparent;border-color:var(--navy);margin-left:10px}
+.btn.ghost:hover{background:var(--navy);color:#fff}
+
+.flow{margin:56px 0 0;background:var(--navy);color:#fff;padding:44px 40px 36px}
+.flow svg{width:100%;height:auto;display:block}
+.flow .vertical{display:none;max-width:300px;margin:0 auto}
+.node rect{fill:var(--navy-2);stroke:#5B86B8;stroke-width:1.5}
+.node.eric rect{fill:var(--signal);stroke:var(--signal)}
+.node text{fill:#fff;font:700 20px var(--sans)}
+.node .sub{font:400 13px var(--mono);fill:#A9BEDA}
+.node.eric text{fill:var(--navy)}
+.node.eric .sub{fill:#4A3D00}
+.zone{fill:none;stroke:#5B86B8;stroke-width:1;stroke-dasharray:4 5}
+.zlabel{fill:#A9BEDA;font:400 13px var(--mono)}
+.wire{stroke:#5B86B8;stroke-width:2;fill:none}
+.wlabel{fill:#A9BEDA;font:400 13px var(--mono)}
+.packet{fill:var(--signal)}
+.flow-legend{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:28px;font-size:15px;color:#C7D5E8}
+.flow-legend b{color:#fff;font-weight:700;display:block}
+
+section{padding:96px 0 0}
+h2{font:800 40px/1.05 var(--sans);letter-spacing:-.02em;margin:0 0 14px}
+.intro{color:var(--grey);max-width:38em;margin:0 0 40px;font-size:18px}
+
+.why{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:start}
+.why p{margin:0 0 16px;color:var(--grey);font-size:18px}
+.why p strong{color:var(--navy)}
+.reach{border:1.5px solid var(--navy);background:#fff}
+.reach-row{display:grid;grid-template-columns:1fr 92px 92px;border-top:1px solid var(--line);align-items:center}
+.reach-row:first-child{border-top:0;background:var(--navy);color:#fff;font:500 13px var(--mono)}
+.reach-row > div{padding:12px 16px}
+.reach-row > div + div{text-align:center;border-left:1px solid var(--line)}
+.reach-row:first-child > div + div{border-color:#3B5378}
+.reach-row b{font-weight:700}
+.reach-row span{display:block;font-size:14px;color:var(--grey)}
+.yes{font:500 14px var(--mono);color:#1E6B3C}
+.no{font:500 14px var(--mono);color:#A33A2E}
+.reach-note{font-size:14px;color:var(--grey);margin:12px 0 0}
+
+.self{background:#fff;border:1.5px solid var(--navy);border-top:8px solid var(--signal);padding:40px}
+.self h2{margin-bottom:10px}
+.self .lead{font-size:19px;color:var(--grey);max-width:44em;margin:0 0 32px}
+.self .lead strong{color:var(--navy)}
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;border-top:1.5px solid var(--navy)}
+.steps li{padding:20px 22px 4px 0;counter-increment:s}
+.steps li + li{padding-left:22px;border-left:1px solid var(--line)}
+.steps li::before{content:counter(s);display:block;font:800 30px var(--sans);color:var(--wire);margin-bottom:6px}
+.steps b{display:block;font-size:18px;margin-bottom:6px}
+.steps p{margin:0;color:var(--grey);font-size:15px}
+.duties{margin-top:32px;padding-top:24px;border-top:1px solid var(--line)}
+.duties h3{font:700 20px var(--sans);margin:0 0 12px}
+.duties ul{margin:0;padding-left:20px;color:var(--grey);max-width:56em}
+.duties li{margin-bottom:10px}
+.duties b{color:var(--navy)}
+
+.split{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--navy);background:#fff}
+.split > div{padding:28px 30px;min-width:0}
+.split > div + div{border-left:1.5px solid var(--navy)}
+.split h3{font:500 14px var(--mono);margin:0 0 14px;color:var(--wire)}
+pre{margin:0;font:400 14px/1.65 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--navy)}
+pre .k{color:var(--wire)} pre .s{color:#8A5A00}
+
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:40px}
+.grid3 h3{font:700 21px/1.2 var(--sans);margin:0 0 8px;padding-top:14px;border-top:4px solid var(--signal)}
+.grid3 p{margin:0;color:var(--grey)}
+
+.pk{display:grid;grid-template-columns:repeat(4,1fr);align-items:end;border-bottom:1.5px solid var(--navy)}
+.pk > div{padding:0 18px 18px;border-left:1.5px solid var(--line)}
+.pk > div:first-child{border-left:0;padding-left:0}
+.bar{background:#A9BEDA;margin-bottom:16px;display:flex;align-items:flex-end}
+.bar i{display:block;width:100%;background:var(--wire)}
+.pk .def .bar i{background:var(--navy)}
+.pk .def .bar{background:var(--signal)}
+.pk b{font:700 20px var(--sans);display:block}
+.pk .size{font:400 14px var(--mono);color:var(--grey)}
+.pk p{margin:8px 0 0;font-size:15px;color:var(--grey)}
+.pk-legend{display:flex;gap:28px;margin:18px 0 0;font-size:14px;color:var(--grey);flex-wrap:wrap}
+.pk-legend span::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;background:#A9BEDA}
+.pk-legend span.slim::before{background:var(--wire)}
+
+.cta{margin:96px 0 0;display:grid;grid-template-columns:1.2fr 1fr;gap:48px;align-items:center}
+.term{background:var(--navy);color:#E6EDF7;padding:24px 26px;font:400 14px/1.7 var(--mono);white-space:pre;overflow:auto}
+.term .p{color:var(--signal)}
+.cta .intro{margin:0 0 6px}
+
+footer{margin-top:96px;border-top:1.5px solid var(--line);padding:28px 0 48px;font-size:14px;color:var(--grey);display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap}
+footer p{margin:0;max-width:46em}
+footer nav a{margin:0 0 0 20px;font-weight:400;color:var(--grey)}
+
+@media (prefers-reduced-motion:reduce){.packet{display:none}}
+@media (max-width:900px){
+  .wrap{padding:0 20px}
+  header nav a:not(:last-child){display:none}
+  .why,.split,.grid3,.cta,.flow-legend{grid-template-columns:1fr}
+  .split > div + div{border-left:0;border-top:1.5px solid var(--navy)}
+  .steps{grid-template-columns:1fr 1fr}
+  .steps li:nth-child(3){padding-left:0;border-left:0}
+  .pk{grid-template-columns:1fr 1fr;row-gap:28px}
+  .pk > div:nth-child(3){border-left:0;padding-left:0}
+  .flow{padding:28px 20px}
+  .flow .horizontal{display:none}
+  .flow .vertical{display:block}
+  .self{padding:28px 22px}
+  h2{font-size:32px}
+  footer nav a{margin:0 20px 0 0}
+}
+@media (max-width:600px){
+  .steps{grid-template-columns:1fr}
+  .steps li,.steps li + li{padding:18px 0 4px;border-left:0}
+  .steps li + li{border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="./">eric-rest</a><nav aria-label="Main"><a href="#why">Why</a><a href="#self-hosted">Self-hosted</a><a href="#packages">Packages</a><a href="api/">API reference</a><a href="https://github.com/siemendev/eric-rest">GitHub</a></nav></header>
+
+<div class="hero">
+  <h1>ERiC, behind an HTTP API.</h1>
+  <p>ERiC is the C library the German tax administration provides for sending tax data to ELSTER. eric-rest wraps it in a small service you run yourself, so your application only has to speak JSON.</p>
+  <div class="actions"><a class="btn" href="#run">Run it</a><a class="btn ghost" href="api/">Read the API reference</a></div>
+</div>
+
+<div class="flow" id="how" role="img" aria-label="Your application sends JSON to eric-rest. eric-rest calls ERiC, which sends the signed data to ELSTER. eric-rest and ERiC run on your own infrastructure.">
+  <svg class="horizontal" viewBox="0 0 1100 230" aria-hidden="true">
+    <rect class="zone" x="300" y="22" width="566" height="180"/>
+    <text class="zlabel" x="316" y="46">your infrastructure</text>
+    <path class="wire" d="M200 120 H330 M530 120 H640 M840 120 H920"/>
+    <g class="node"><rect x="10" y="70" width="190" height="100"/><text x="105" y="118" text-anchor="middle">Your app</text><text class="sub" x="105" y="142" text-anchor="middle">any language</text></g>
+    <g class="node"><rect x="330" y="70" width="200" height="100"/><text x="430" y="118" text-anchor="middle">eric-rest</text><text class="sub" x="430" y="142" text-anchor="middle">stateless, :8080</text></g>
+    <g class="node eric"><rect x="640" y="70" width="200" height="100"/><text x="740" y="118" text-anchor="middle">ERiC</text><text class="sub" x="740" y="142" text-anchor="middle">official, unmodified</text></g>
+    <g class="node"><rect x="920" y="70" width="170" height="100"/><text x="1005" y="118" text-anchor="middle">ELSTER</text><text class="sub" x="1005" y="142" text-anchor="middle">tax office server</text></g>
+    <text class="wlabel" x="265" y="106" text-anchor="middle">JSON</text>
+    <text class="wlabel" x="585" y="106" text-anchor="middle">C calls</text>
+    <text class="wlabel" x="880" y="106" text-anchor="middle">signed</text>
+    <circle class="packet" r="7" cy="120" cx="200">
+      <animate attributeName="cx" values="200;330;330;640;640;920" keyTimes="0;.25;.4;.65;.8;1" dur="2.6s" begin=".6s" fill="freeze"/>
+      <animate attributeName="opacity" values="1;1;0" keyTimes="0;.95;1" dur="2.6s" begin=".6s" fill="freeze"/>
+    </circle>
+  </svg>
+  <svg class="vertical" viewBox="0 0 300 560" aria-hidden="true">
+    <rect class="zone" x="20" y="132" width="260" height="276"/>
+    <text class="zlabel" x="162" y="152">self-hosted</text>
+    <path class="wire" d="M150 90 V160 M150 240 V310 M150 390 V460"/>
+    <g class="node"><rect x="50" y="10" width="200" height="80"/><text x="150" y="48" text-anchor="middle">Your app</text><text class="sub" x="150" y="70" text-anchor="middle">any language</text></g>
+    <g class="node"><rect x="50" y="160" width="200" height="80"/><text x="150" y="198" text-anchor="middle">eric-rest</text><text class="sub" x="150" y="220" text-anchor="middle">stateless, :8080</text></g>
+    <g class="node eric"><rect x="50" y="310" width="200" height="80"/><text x="150" y="348" text-anchor="middle">ERiC</text><text class="sub" x="150" y="370" text-anchor="middle">official, unmodified</text></g>
+    <g class="node"><rect x="50" y="460" width="200" height="80"/><text x="150" y="498" text-anchor="middle">ELSTER</text><text class="sub" x="150" y="520" text-anchor="middle">tax office server</text></g>
+    <text class="wlabel" x="162" y="122">JSON</text>
+    <text class="wlabel" x="162" y="280">C calls</text>
+    <text class="wlabel" x="162" y="430">signed</text>
+  </svg>
+  <div class="flow-legend">
+    <div><b>Your app</b>posts the XML data set and, to send it, the certificate and its PIN.</div>
+    <div><b>eric-rest</b>adds your manufacturer ID and hands the data to ERiC.</div>
+    <div><b>ERiC</b>validates, prints the PDF, encrypts and transfers.</div>
+  </div>
+</div>
+
+<section id="why">
+  <div class="why">
+    <div>
+      <h2>Why eric-rest exists</h2>
+      <p>ERiC is the only way to send tax data to ELSTER, and it comes as a <strong>C library, built for x86-64 and PowerPC</strong>. To use it, your program has to load it, call its functions with the right memory layout and keep it running in its own process.</p>
+      <p>That is far from how most software is built today. Our own applications are written in languages that cannot talk to a C library directly, and run on machines ERiC was never built for. So we put ERiC behind HTTP once, and every application talks to that.</p>
+      <p>eric-rest is that service, open to everyone who has the same problem.</p>
+    </div>
+    <div>
+      <div class="reach" role="table" aria-label="What talks to ERiC directly, and through eric-rest">
+        <div class="reach-row" role="row"><div role="columnheader">Your application</div><div role="columnheader">ERiC</div><div role="columnheader">eric-rest</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>C, C++</b><span>on x86-64 or PowerPC</span></div><div class="yes" role="cell">yes</div><div class="yes" role="cell">yes</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>PHP, Python, Ruby, Node.js</b><span>needs an FFI layer and its pitfalls</span></div><div class="no" role="cell">hard</div><div class="yes" role="cell">yes</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>Java, .NET, Go, Rust</b><span>native bindings to maintain</span></div><div class="no" role="cell">hard</div><div class="yes" role="cell">yes</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>arm64 servers, Apple silicon</b><span>no ERiC build for them</span></div><div class="no" role="cell">no</div><div class="yes" role="cell">yes</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>Serverless, no-code tools</b><span>anything that sends HTTP</span></div><div class="no" role="cell">no</div><div class="yes" role="cell">yes</div></div>
+      </div>
+      <p class="reach-note">On arm64 the image runs ERiC under emulation. Slower, but fast enough for validating and sending returns.</p>
+    </div>
+  </div>
+</section>
+
+<section id="self-hosted">
+  <div class="self">
+    <h2>Self-hosted, under your own licence</h2>
+    <p class="lead">There is no hosted eric-rest, and there cannot be one: <strong>ERiC's licence lets you use ERiC only as part of your own software, and does not allow passing that right on to others.</strong> So every operator runs eric-rest for their own product, on their own infrastructure, under their own ERiC licence and with their own manufacturer ID. Your product may well be a hosted service; eric-rest itself cannot be offered to others. It does not start without a manufacturer ID.</p>
+    <ol class="steps">
+      <li><b>Register as a developer</b><p>Get access to the <a href="https://www.elster.de/elsterweb/entwickler">ELSTER developer area</a>.</p></li>
+      <li><b>Accept ERiC's licence</b><p>The licence agreement of the Bayerisches Landesamt für Steuern. It ships as <code>ERiC-lizenz.pdf</code> with every release.</p></li>
+      <li><b>Get a manufacturer ID</b><p>Apply for your own Hersteller-ID. It goes into every data set you send.</p></li>
+      <li><b>Run eric-rest</b><p>Start the image or the binary with your ID, next to your application.</p></li>
+    </ol>
+    <div class="duties">
+      <h3>What ERiC's licence asks of your application</h3>
+      <ul>
+        <li><b>Tell your users before they use it.</b> Show them the tax administration's data protection notice and its information letter on the GDPR, and point out that ERiC writes log files. The licence prescribes the texts; your application shows them, since eric-rest has no user interface.</li>
+        <li><b>Keep ELSTER out of your product's name.</b> You may say that your product works with ELSTER, but its name must not contain the word.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>One request, one answer</h2>
+  <p class="intro"><code>POST /process</code> validates a data set, prints it if you ask and sends it. The answer carries ERiC's return code, its findings and the tax office server's response.</p>
+  <div class="split">
+    <div><h3>Request</h3><pre>{
+  <span class="k">"dataTypeVersion"</span>: <span class="s">"UStVA_2026"</span>,
+  <span class="k">"xml"</span>: <span class="s">"&lt;Elster xmlns=…&gt;…&lt;/Elster&gt;"</span>,
+  <span class="k">"pdf"</span>: true,
+  <span class="k">"send"</span>: {
+    <span class="k">"certificate"</span>: <span class="s">"MIIKZQIBAzCC…"</span>,
+    <span class="k">"pin"</span>: <span class="s">"123456"</span>
+  }
+}</pre></div>
+    <div><h3>Answer</h3><pre>{
+  <span class="k">"ok"</span>: true,
+  <span class="k">"code"</span>: 0,
+  <span class="k">"result"</span>: <span class="s">"&lt;EricBearbeitungErfolg&gt;…"</span>,
+  <span class="k">"pdf"</span>: <span class="s">"JVBERi0xLjcK…"</span>,
+  <span class="k">"serverResponse"</span>: <span class="s">"&lt;Elster&gt;…&lt;TransferTicket&gt;…"</span>
+}</pre></div>
+  </div>
+  <p class="intro" style="margin:24px 0 0">Around that, ERiC's helpers as JSON: checks for tax numbers, tax IDs and bank details, tax number conversion, the tax office directory, a form's selection lists and a certificate's properties. See the <a href="api/">API reference</a>.</p>
+</section>
+
+<section>
+  <h2>Built to sit next to certificates</h2>
+  <p class="intro">All of eric-rest's own code is in the <a href="https://github.com/siemendev/eric-rest">open repository</a>, so you can read exactly what runs.</p>
+  <div class="grid3">
+    <div><h3>Stateless</h3><p>Certificate and PIN come with each send request. Nothing is written to disk, nothing is kept.</p></div>
+    <div><h3>No accidental returns</h3><p>A data set without a Testmerker, so a real return, is only sent with <code>send.live: true</code>.</p></div>
+    <div><h3>Verifiable</h3><p>ERiC is downloaded from the tax administration and checked against a pinned SHA-256. Every release carries a build provenance attestation.</p></div>
+  </div>
+</section>
+
+<section id="packages">
+  <h2>Only the forms you need</h2>
+  <p class="intro">ERiC's plugins for every form and tax year come to 1.5 GB. Each package builds on the one before. Its <code>-slim</code> variant keeps forms from 2025 on, enough for current returns; the full variant goes back to 2016.</p>
+  <div class="pk">
+    <div><div class="bar" style="height:27px"><i style="height:12px"></i></div><b>private</b><span class="size">200 MB, slim 90 MB</span><p>Income tax, Datenabholung, Vollmachten, Einspruch, ElsterNachricht</p></div>
+    <div class="def"><div class="bar" style="height:60px"><i style="height:19px"></i></div><b>small-business</b><span class="size">450 MB, slim 140 MB</span><p>Adds VAT, EÜR, trade tax, ZM. The default image.</p></div>
+    <div><div class="bar" style="height:147px"><i style="height:52px"></i></div><b>company</b><span class="size">1.1 GB, slim 390 MB</span><p>Adds corporate tax, E-Bilanz, FEIN, LStA, KapEStA</p></div>
+    <div><div class="bar" style="height:200px"><i style="height:80px"></i></div><b>full</b><span class="size">1.5 GB, slim 600 MB</span><p>Every plugin ERiC ships</p></div>
+  </div>
+  <div class="pk-legend"><span>all tax years from 2016</span><span class="slim">-slim: from 2025</span></div>
+</section>
+
+<div class="cta" id="run">
+  <div class="term"><span class="p">$</span> docker run --rm -p 8080:8080 \
+    -e ERIC_MANUFACTURER_ID=12345 \
+    ghcr.io/siemendev/eric-rest:small-business
+<span class="p">$</span> curl -s localhost:8080/healthz -w '%{http_code}\n'
+204</div>
+  <div>
+    <h2>Run it</h2>
+    <p class="intro">As a Docker image for linux/amd64 and linux/arm64, or as a tarball for Linux x86-64 from the <a href="https://github.com/siemendev/eric-rest/releases">releases</a>. Replace 12345 with your own manufacturer ID.</p>
+    <p style="margin-top:22px"><a class="btn" href="api/">Read the API reference</a><a class="btn ghost" href="https://github.com/siemendev/eric-rest#readme">Read the README</a></p>
+  </div>
+</div>
+
+<footer>
+  <p>eric-rest is MIT licensed. ERiC is the property of the Bayerisches Landesamt für Steuern and is used under its own licence. eric-rest is not affiliated with or endorsed by the tax administration.</p>
+  <nav aria-label="Project"><a href="https://github.com/siemendev/eric-rest">GitHub</a><a href="https://github.com/siemendev/eric-rest/releases">Releases</a><a href="https://github.com/siemendev/eric-rest/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/siemendev/eric-rest/blob/main/SECURITY.md">Security</a></nav>
+</footer>
+</div>
+</body>
+</html>

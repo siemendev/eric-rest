@@ -17,12 +17,34 @@ checks it against a pinned SHA-256.
 - Safe by default. A data set without a `Testmerker` (a real return) is only sent with `send.live: true`.
 - Your manufacturer ID (Hersteller-ID) is set once on the service and written into every data set.
 
-## Before you start: ERiC's licence
+The project page with the API reference: <https://siemendev.github.io/eric-rest/>.
 
-ERiC is licensed by the Bayerisches Landesamt für Steuern, not by this project. To use eric-rest you need your own
-access to the ELSTER developer area (<https://www.elster.de/elsterweb/entwickler>), where you accept ERiC's licence
-agreement and apply for your own manufacturer ID. eric-rest does not start without one. The licence agreement ships
-as `ERiC-lizenz.pdf` in every release and image.
+## Why eric-rest exists
+
+ERiC is the only way to send tax data to ELSTER, and it comes as a C library, built for x86-64 and PowerPC. To use
+it, a program has to load it, call its functions with the right memory layout and keep it running in its own
+process. Most software today is written in languages that cannot do that directly, or runs on machines ERiC was
+never built for, such as arm64 servers. Our own applications were among them, so we put ERiC behind HTTP once, and
+every application talks to that. Anything that can send an HTTP request can now validate and send tax data.
+
+## Before you start: self-hosted, under your own licence
+
+ERiC is licensed by the Bayerisches Landesamt für Steuern, not by this project. Its licence lets a software
+manufacturer use ERiC only as part of their own software and does not allow passing that right on to others. So
+there is no hosted eric-rest: every operator runs it for their own product, on their own infrastructure, under their
+own ERiC licence and with their own manufacturer ID. That product may be a hosted service; eric-rest itself cannot be
+offered to others.
+
+1. Get access to the ELSTER developer area (<https://www.elster.de/elsterweb/entwickler>).
+2. Accept ERiC's licence agreement there. It also ships as `ERiC-lizenz.pdf` in every release and image.
+3. Apply for your own manufacturer ID. eric-rest does not start without one.
+4. Run eric-rest next to your application, as below.
+
+ERiC's licence also puts duties on your application, which eric-rest cannot take over as it has no user interface:
+
+- Before your users use it, show them the tax administration's data protection notice and its information letter
+  on the GDPR, and tell them that ERiC writes log files. The licence prescribes the texts.
+- Your product's name must not contain "ELSTER". You may say that it works with ELSTER.
 
 ## Run it
 
@@ -154,6 +176,9 @@ golangci-lint run
 go generate ./...   # after changing api/openapi.yaml
 docker buildx build --target bundle --output type=local,dest=dist .
 ```
+
+The project page is in [`site/`](site); the `pages` workflow publishes it with the API reference generated from
+`api/openapi.yaml`.
 
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for reporting
 vulnerabilities. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
