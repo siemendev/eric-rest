@@ -14,10 +14,11 @@ alias. Error answers become `application/problem+json`, and the data set metric 
 
 ## Pre-release
 
-- [ ] `UPGRADING-v2.md` is written from `upgrading/2.0/` in the cut commit (VERSIONING.md, Releasing a major
+- [x] `UPGRADING-v2.md` is written from `upgrading/2.0/` in the cut commit (VERSIONING.md, Releasing a major
       version). It holds four entries from this change: `v1-routes`, `error-field`, `eric-rest-listen` and
       `data-set-results-metric`. Why: the `Need to know` entries below point to it; without it 2.0's users have no
       upgrade guide.
+      Done in the cut commit: four entries, `upgrading/2.0/` deleted.
 
 ## Sequencing & timing
 

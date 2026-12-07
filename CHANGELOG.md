@@ -3,6 +3,37 @@
 What changed in each release of eric-rest. The newest release is at the top; every section is also the text of
 its [GitHub release](https://github.com/siemendev/eric-rest/releases).
 
+## 2.0.0 (2026-12-07)
+
+The first major version: it removes what 1.x deprecated. Every replacement already works on 1.x since 1.4.0, so
+clients can switch first and upgrade afterwards. Besides that, the project page and README are now also in German.
+
+### Upgrading
+
+See [UPGRADING-v2.md](UPGRADING-v2.md) for each change with before, after and what to do. `1.x` gets fixes,
+security fixes and ERiC updates until 2027-06-07; pin `ghcr.io/siemendev/eric-rest:1` to stay on it.
+
+### Added
+
+- The project page and the README are now also in German: <https://siemendev.github.io/eric-rest/de/> and
+  `README.de.md`. The API reference stays in English.
+
+### Changed
+
+- Error answers are sent as `application/problem+json`.
+- The metric `eric_rest_eric_process_results_total` is now `eric_rest_data_set_results_total`, with the same
+  labels. Rename it in dashboards and alerts.
+
+### Removed
+
+- The 1.0 routes: `/process`, `/check`, `/tax-numbers`, `/tax-offices/states`, `/tax-offices?state=|test=`,
+  `/selection-lists/{dataTypeVersion}`, `/certificate` and `/decrypt`. Use `/data-sets/validate` and
+  `/data-sets/send`, `/identifiers/check`, `/tax-numbers/convert`, `/states`, `/states/{state}/tax-offices`,
+  `/test-tax-offices`, `/data-types/{dataTypeVersion}/selection-lists`, `/certificates/inspect` and
+  `/data-retrieval/decrypt`; a rejected data set is a `422` instead of `ok: false`.
+- The `error` field in error answers; read `detail`.
+- The `ERIC_REST_LISTEN` option; set `ERIC_LISTEN` or `--listen`.
+
 ## 1.6.0 (2026-12-07)
 
 VAT and wage tax pre-returns no longer need the manufacturer ID in Kz09: eric-rest writes its own there, as it
