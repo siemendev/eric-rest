@@ -52,15 +52,15 @@ func (s *Server) Handler() http.Handler {
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
 			http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
-			s.Log.Error("response", "err", err)
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			s.log(r.Context()).Error("response", "err", err)
 			http.Error(w, `{"error":"internal error"}`, http.StatusInternalServerError)
 		},
 	}))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
 		h.ServeHTTP(w, r)
-	})
+	}))
 }
 
 func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthResponseObject, error) {
@@ -117,7 +117,7 @@ func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) 
 		return cancelled{}, nil
 	}
 	if err != nil {
-		s.Log.Error("eric", "err", err)
+		s.log(ctx).Error("eric", "err", err)
 		return api.Process500JSONResponse{Error: err.Error()}, nil
 	}
 	out := api.Process200JSONResponse{Ok: res.Code == 0, Code: res.Code}
@@ -129,7 +129,7 @@ func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) 
 			out.Pdf = &pdf
 		}
 	}
-	s.Log.Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)
+	s.log(ctx).Info("processed", "dataTypeVersion", req.DataTypeVersion, "send", ereq.Send, "code", res.Code)
 	return out, nil
 }
 

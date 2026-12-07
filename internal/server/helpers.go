@@ -24,7 +24,7 @@ func (s *Server) rejection(ctx context.Context, err error) *api.Error {
 	if errors.As(err, &e) && e.Code != codeCommonDataMissing {
 		return &api.Error{Error: e.Message, Code: &e.Code}
 	}
-	s.Log.Error("eric", "err", err)
+	s.log(ctx).Error("eric", "err", err)
 	return nil
 }
 
@@ -44,7 +44,7 @@ func (s *Server) Version(ctx context.Context, _ api.VersionRequestObject) (api.V
 		return cancelled{}, nil
 	}
 	if err != nil {
-		s.Log.Error("eric", "err", err)
+		s.log(ctx).Error("eric", "err", err)
 		return api.Version500JSONResponse{FailedJSONResponse: failed(err)}, nil
 	}
 	var doc struct {
@@ -175,7 +175,7 @@ func (s *Server) TaxOfficeStates(ctx context.Context, _ api.TaxOfficeStatesReque
 		return cancelled{}, nil
 	}
 	if err != nil {
-		s.Log.Error("eric", "err", err)
+		s.log(ctx).Error("eric", "err", err)
 		return api.TaxOfficeStates500JSONResponse{FailedJSONResponse: failed(err)}, nil
 	}
 	list, err := parseOffices(out)
