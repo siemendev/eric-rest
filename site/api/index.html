@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API reference · eric-rest</title>
+<meta name="description" content="Every endpoint of eric-rest with its request and answer, generated from its OpenAPI contract.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2313294B'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23FFCC00'/%3E%3C/svg%3E">
+<style>
+:root{--scalar-custom-header-height:56px}
+body{margin:0}
+.top{position:sticky;top:0;z-index:20;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;background:#13294B;font:500 15px "Schibsted Grotesk",system-ui,sans-serif}
+.top a{color:#fff;text-decoration:none}
+.top a:hover{color:#FFCC00}
+.top a:focus-visible{outline:3px solid #FFCC00;outline-offset:3px}
+.top .brand{font-weight:800;font-size:19px;white-space:nowrap}
+@media (max-width:520px){.top{padding:0 16px}.top nav a{margin-left:14px}}
+.top nav a{margin-left:22px}
+.light-mode{
+  --scalar-font:"Schibsted Grotesk",system-ui,sans-serif;
+  --scalar-font-code:"IBM Plex Mono",ui-monospace,monospace;
+  --scalar-color-1:#13294B; --scalar-color-2:#55647A; --scalar-color-3:#7A879A;
+  --scalar-color-accent:#3A6EA5;
+  --scalar-background-1:#FFFFFF; --scalar-background-2:#F4F6F9; --scalar-background-3:#E7ECF2;
+  --scalar-border-color:#CBD4E1;
+  --scalar-sidebar-background-1:#F4F6F9;
+  --scalar-sidebar-item-active-background:#FFF3BF;
+  --scalar-sidebar-color-active:#13294B;
+}
+</style>
+</head>
+<body>
+<div class="top"><a class="brand" href="../">eric-rest</a><nav aria-label="Main"><a href="../">Overview</a><a href="../openapi.yaml">openapi.yaml</a><a href="https://github.com/siemendev/eric-rest">GitHub</a></nav></div>
+<div id="reference"></div>
+<script src="scalar.js"></script>
+<script>
+Scalar.createApiReference('#reference', {
+  url: '../openapi.yaml',
+  servers: [{ url: 'http://localhost:8080', description: 'Your eric-rest' }],
+  withDefaultFonts: false,
+  forceDarkModeState: 'light',
+  hideDarkModeToggle: true,
+  hideClientButton: true,
+  hideTestRequestButton: true,
+  showDeveloperTools: 'never',
+  agent: { disabled: true },
+  mcp: { disabled: true },
+  telemetry: false,
+  documentDownloadType: 'yaml',
+})
+</script>
+</body>
+</html>
