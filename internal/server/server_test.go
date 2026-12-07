@@ -356,3 +356,41 @@ func TestSpecIsServedAsJSON(t *testing.T) {
 		t.Fatalf("%+v", spec)
 	}
 }
+
+func TestKz09StartsWithTheManufacturerID(t *testing.T) {
+	cases := map[string]struct{ in, want string }{
+		"replaced": {
+			`<Umsatzsteuervoranmeldung><Jahr>2026</Jahr><Steuernummer>1</Steuernummer><Kz09>74931</Kz09><Kz81>1</Kz81></Umsatzsteuervoranmeldung>`,
+			`<Umsatzsteuervoranmeldung><Jahr>2026</Jahr><Steuernummer>1</Steuernummer><Kz09>12345</Kz09><Kz81>1</Kz81></Umsatzsteuervoranmeldung>`,
+		},
+		"adviser kept": {
+			`<Lohnsteueranmeldung><Kz09>74931*Max*Berater*0941*1*Firma</Kz09></Lohnsteueranmeldung>`,
+			`<Lohnsteueranmeldung><Kz09>12345*Max*Berater*0941*1*Firma</Kz09></Lohnsteueranmeldung>`,
+		},
+		"empty": {
+			`<Dauerfristverlaengerung><Jahr>2026</Jahr><Kz09/></Dauerfristverlaengerung>`,
+			`<Dauerfristverlaengerung><Jahr>2026</Jahr><Kz09>12345</Kz09></Dauerfristverlaengerung>`,
+		},
+		"inserted after Steuernummer": {
+			`<Umsatzsteuersondervorauszahlung><Jahr>2026</Jahr><Steuernummer>1</Steuernummer><Kz38>1</Kz38></Umsatzsteuersondervorauszahlung>`,
+			`<Umsatzsteuersondervorauszahlung><Jahr>2026</Jahr><Steuernummer>1</Steuernummer><Kz09>12345</Kz09><Kz38>1</Kz38></Umsatzsteuersondervorauszahlung>`,
+		},
+		"inserted first": {
+			`<a:Lohnsteueranmeldung x="1"><a:Kz42>1</a:Kz42></a:Lohnsteueranmeldung>`,
+			`<a:Lohnsteueranmeldung x="1"><a:Kz09>12345</a:Kz09><a:Kz42>1</a:Kz42></a:Lohnsteueranmeldung>`,
+		},
+		"each case of a batch": {
+			`<Umsatzsteuervoranmeldung><Jahr>1</Jahr></Umsatzsteuervoranmeldung><Umsatzsteuervoranmeldung><Kz09>9</Kz09></Umsatzsteuervoranmeldung>`,
+			`<Umsatzsteuervoranmeldung><Jahr>1</Jahr><Kz09>12345</Kz09></Umsatzsteuervoranmeldung><Umsatzsteuervoranmeldung><Kz09>12345</Kz09></Umsatzsteuervoranmeldung>`,
+		},
+		"other forms untouched": {
+			`<ESt1A><Kz09>x</Kz09></ESt1A><Umsatzsteuervoranmeldung/>`,
+			`<ESt1A><Kz09>x</Kz09></ESt1A><Umsatzsteuervoranmeldung/>`,
+		},
+	}
+	for name, c := range cases {
+		if got := withKz09(c.in, "12345"); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, c.want)
+		}
+	}
+}

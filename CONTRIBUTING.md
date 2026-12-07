@@ -8,8 +8,8 @@ approach before you spend time on it.
 - **ERiC is never committed**, not its libraries, headers, documentation or samples.
   The build downloads ERiC from the tax administration and checks it against the SHA-256 pinned in the
   [`Dockerfile`](Dockerfile), the single place for the ERiC version.
-- Testing against ELSTER needs your own access to the ELSTER developer area and a test certificate. The unit tests
-  do not; they run against a fake ERiC.
+- The unit tests run against a fake ERiC. The end-to-end tests in [`e2e/`](e2e) run against the real ERiC and
+  send test cases to ELSTER, which needs your own manufacturer ID; ERiC's sample ID `74931` is blocked for sending.
 - Security problems go through [SECURITY.md](SECURITY.md), not an issue.
 
 ## Development
@@ -22,6 +22,7 @@ go generate ./...       # after changing api/openapi.yaml; commit the result
 golangci-lint run       # configuration in .golangci.yml
 docker buildx build -t eric-rest .
 docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 eric-rest
+ERIC_E2E_MANUFACTURER_ID=12345 e2e/run.sh   # builds the image and runs the end-to-end tests against it
 ```
 
 The API is contract first: change [`api/openapi.yaml`](api/openapi.yaml), run `go generate ./...`, then implement
@@ -36,7 +37,8 @@ the generated interface in `internal/server`. ERiC's C functions are bound in `i
   and deprecates the old one; removing it is a separate pull request to `main` (VERSIONING.md, Building a change
   across two major versions). Either one adds an entry under `upgrading/`.
 - CI runs the tests, the linter, the check that generated code is current, and builds the image and starts ERiC in
-  it. All of it has to be green.
+  it. All of it has to be green. The `e2e` workflow runs the end-to-end tests where the repository secret
+  `ERIC_MANUFACTURER_ID` is set, and weekly, to notice when ELSTER changes something.
 - Write commit messages that explain what changed and why, in plain English. They end up in the release notes.
 - Changes users notice get an entry under `releases/next/`; see [RELEASING.md](RELEASING.md). The maintainer can
   write it for you if you describe the change in the pull request.

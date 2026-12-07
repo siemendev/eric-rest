@@ -340,8 +340,9 @@ type PrintRequest struct {
 	// Example: UStVA_2026
 	DataTypeVersion *DataTypeVersion `json:"dataTypeVersion,omitempty"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+	// writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+	// replacing any the caller sent and keeping adviser details after a `*` in Kz09.
 	Xml string `json:"xml"`
 }
 
@@ -429,8 +430,9 @@ type SendRequest struct {
 	// Pin The certificate's PIN.
 	Pin string `json:"pin"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+	// writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+	// replacing any the caller sent and keeping adviser details after a `*` in Kz09.
 	Xml string `json:"xml"`
 }
 
@@ -543,8 +545,9 @@ type ValidateRequest struct {
 	// Pdf Return the printed data set as PDF, with ERiC's preview watermark.
 	Pdf *bool `json:"pdf,omitempty"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. Leave out the manufacturer ID: the service
+	// writes its own into the TransferHeader's HerstellerID and, for UStVA and LStA, at the start of Kz09,
+	// replacing any the caller sent and keeping adviser details after a `*` in Kz09.
 	Xml string `json:"xml"`
 }
 
