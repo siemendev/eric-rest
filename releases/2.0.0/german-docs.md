@@ -26,7 +26,7 @@ release.
       Open 2026-12-07: `/de/` answers 404. The `pages` workflow deploys only from the default branch, which is still
       `1.x`, so `main`'s site was never published. Needs the default branch moved to `2.x` (a repository setting),
       then a `pages` run on `2.x`.
-- [x] The English page looks as before, with the `EN · DE` switch added at the right of the header.
+- [ ] The English page looks as before, with the `EN · DE` switch added at the right of the header.
 - [x] `README.md` on GitHub links to `README.de.md` and back.
       Verified 2026-12-07 on `main`: both links present.
 
