@@ -3,6 +3,19 @@
 What changed in each release of eric-rest. The newest release is at the top; every section is also the text of
 its [GitHub release](https://github.com/siemendev/eric-rest/releases).
 
+## 1.6.0 (2026-12-07)
+
+VAT and wage tax pre-returns no longer need the manufacturer ID in Kz09: eric-rest writes its own there, as it
+already did in the TransferHeader.
+
+### Changed
+
+- For UStVA, Dauerfristverlängerung, Sondervorauszahlung and LStA, eric-rest puts its manufacturer ID at the start
+  of Kz09, keeping any adviser details after the first `*`, and adds Kz09 where it is missing. ERiC rejects these
+  data sets unless Kz09 starts with the same manufacturer ID as the TransferHeader, so clients no longer need to
+  know the operator's ID. A data set that already carries the right ID is sent unchanged. The description of `xml`
+  on `/data-sets/validate`, `/data-sets/print`, `/data-sets/send` and `/process` says so.
+
 ## 1.5.1 (2026-12-07)
 
 The release of 1.5.0 stopped before its GitHub release was published. 1.5.1 is the same release, with the Helm
