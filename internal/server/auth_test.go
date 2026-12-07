@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/siemendev/eric-rest/internal/metrics"
 )
 
 const (
@@ -161,5 +163,21 @@ func TestLoadTokens(t *testing.T) {
 		} else if strings.Contains(err.Error(), "0123") {
 			t.Errorf("%s: the error quotes the token: %v", name, err)
 		}
+	}
+}
+
+func TestTokensGuardMetricsAndCountTheRoute(t *testing.T) {
+	s, _ := logged(&fakeERiC{}, slog.LevelInfo)
+	s.Tokens = []string{tokenA}
+	s.Metrics = metrics.New()
+	if w := serve(s, httptest.NewRequest(http.MethodGet, "/metrics", nil)); w.Code != 401 {
+		t.Fatalf("GET /metrics without token: %d", w.Code)
+	}
+	w := serve(s, withToken(httptest.NewRequest(http.MethodGet, "/metrics", nil), tokenA))
+	if w.Code != 200 {
+		t.Fatalf("GET /metrics with token: %d", w.Code)
+	}
+	if !strings.Contains(w.Body.String(), `route="/metrics",status="401"`) {
+		t.Errorf("the 401 is not counted under its route:\n%s", w.Body)
 	}
 }

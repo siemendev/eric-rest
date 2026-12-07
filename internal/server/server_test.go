@@ -361,3 +361,31 @@ func TestCancelledRequestSendsNothing(t *testing.T) {
 		t.Errorf("a cancelled request is no error: %s", log.String())
 	}
 }
+
+func TestSpecIsServedAsJSON(t *testing.T) {
+	srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, ServiceVersion: "v1.4.2", Log: slog.Default()}).Handler())
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("status %d, %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	var spec struct {
+		OpenAPI string `json:"openapi"`
+		Info    struct {
+			Version string `json:"version"`
+		} `json:"info"`
+		Paths map[string]map[string]struct {
+			OperationID string `json:"operationId"`
+		} `json:"paths"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&spec); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(spec.OpenAPI, "3.") || spec.Info.Version != "v1.4.2" || spec.Paths["/process"]["post"].OperationID != "process" || spec.Paths["/openapi.json"]["get"].OperationID != "specJSON" {
+		t.Fatalf("%+v", spec)
+	}
+}

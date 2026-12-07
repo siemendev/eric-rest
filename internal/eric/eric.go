@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -101,13 +102,39 @@ type Library struct {
 	closing chan struct{}
 	stopped chan struct{}
 	once    sync.Once
+	obs     Observer
+}
+
+// Observer follows the jobs through the queue in front of ERiC's thread. A job is enqueued, then either started
+// and finished, or abandoned when its context ends or ERiC shuts down before it ran. The methods must be quick and
+// safe for concurrent use.
+type Observer interface {
+	Enqueued()
+	Started(waited time.Duration)
+	Abandoned(waited time.Duration)
+	Finished()
+}
+
+type noObserver struct{}
+
+func (noObserver) Enqueued()               {}
+func (noObserver) Started(time.Duration)   {}
+func (noObserver) Abandoned(time.Duration) {}
+func (noObserver) Finished()               {}
+
+// Observe reports the queue to o. Call it before the first call to the library.
+func (l *Library) Observe(o Observer) {
+	if o == nil {
+		o = noObserver{}
+	}
+	l.obs = o
 }
 
 // ErrClosed is returned for calls made or still waiting after Close.
 var ErrClosed = errors.New("ERiC is shut down")
 
 func newLibrary() *Library {
-	return &Library{jobs: make(chan func(*api)), closing: make(chan struct{}), stopped: make(chan struct{})}
+	return &Library{jobs: make(chan func(*api)), closing: make(chan struct{}), stopped: make(chan struct{}), obs: noObserver{}}
 }
 
 // serve runs jobs until Close.
@@ -221,18 +248,25 @@ func (l *Library) Close() {
 func (l *Library) do(ctx context.Context, fn func(*api)) error {
 	done := make(chan struct{})
 	var skipped error
+	queued := time.Now()
+	l.obs.Enqueued()
 	job := func(a *api) {
 		defer close(done)
 		if skipped = ctx.Err(); skipped != nil {
+			l.obs.Abandoned(time.Since(queued))
 			return
 		}
+		l.obs.Started(time.Since(queued))
+		defer l.obs.Finished()
 		fn(a)
 	}
 	select {
 	case l.jobs <- job:
 	case <-ctx.Done():
+		l.obs.Abandoned(time.Since(queued))
 		return ctx.Err()
 	case <-l.closing:
+		l.obs.Abandoned(time.Since(queued))
 		return ErrClosed
 	}
 	<-done

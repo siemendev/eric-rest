@@ -44,6 +44,18 @@ paths:
                 type: string
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /openapi.json:
+    get:
+      operationId: specJSON
+      responses:
+        "200":
+          description: This document as JSON.
+          content:
+            application/json:
+              schema:
+                type: object
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /process:
     post:
       operationId: process

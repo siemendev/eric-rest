@@ -51,32 +51,43 @@ tar xzf eric-rest_*_small-business_linux_amd64.tar.gz && cd eric-rest_*_small-bu
 
 Every option is a flag or an environment variable; the flag wins.
 
-| Flag                | Environment            | Default                              |
-|---------------------|------------------------|--------------------------------------|
-| `--manufacturer-id` | `ERIC_MANUFACTURER_ID` | required, five digits                |
-| `--listen`          | `ERIC_REST_LISTEN`     | `:8080`                              |
-| `--lib-dir`         | `ERIC_LIB_DIR`         | `lib` next to the executable         |
-| `--log-level`       | `ERIC_LOG_LEVEL`       | `info`                               |
-| `--log-dir`         | `ERIC_LOG_DIR`         | unset                                |
-| `--max-body`        | `ERIC_MAX_BODY`        | `32MB`                               |
-| `--api-tokens`      | `ERIC_API_TOKENS`      | unset; comma-separated bearer tokens |
-| `--api-tokens-file` | `ERIC_API_TOKENS_FILE` | unset; one bearer token per line     |
-| `--tls-cert`        | `ERIC_TLS_CERT`        | unset; PEM certificate for HTTPS     |
-| `--tls-key`         | `ERIC_TLS_KEY`         | unset; its PEM private key           |
-| `--tls-client-ca`   | `ERIC_TLS_CLIENT_CA`   | unset; PEM bundle of client CAs      |
+| Flag                  | Environment              | Default                              |
+|-----------------------|--------------------------|--------------------------------------|
+| `--manufacturer-id`   | `ERIC_MANUFACTURER_ID`   | required, five digits                |
+| `--listen`            | `ERIC_LISTEN`            | `:8080`                              |
+| `--lib-dir`           | `ERIC_LIB_DIR`           | `lib` next to the executable         |
+| `--log-level`         | `ERIC_LOG_LEVEL`         | `info`                               |
+| `--service-log-level` | `ERIC_SERVICE_LOG_LEVEL` | `info`                               |
+| `--log-dir`           | `ERIC_LOG_DIR`           | unset                                |
+| `--max-body`          | `ERIC_MAX_BODY`          | `32MB`                               |
+| `--api-tokens`        | `ERIC_API_TOKENS`        | unset; comma-separated bearer tokens |
+| `--api-tokens-file`   | `ERIC_API_TOKENS_FILE`   | unset; one bearer token per line     |
+| `--tls-cert`          | `ERIC_TLS_CERT`          | unset; PEM certificate for HTTPS     |
+| `--tls-key`           | `ERIC_TLS_KEY`           | unset; its PEM private key           |
+| `--tls-client-ca`     | `ERIC_TLS_CLIENT_CA`     | unset; PEM bundle of client CAs      |
+
+`ERIC_REST_LISTEN`, the old name of `ERIC_LISTEN`, still works but is deprecated: eric-rest logs a warning at
+start-up, and the name goes away in 2.0. When both are set, `ERIC_LISTEN` wins.
 
 `--max-body` is the largest request body eric-rest accepts, in bytes or with `KB`, `MB` or `GB` (powers of 1024);
 a larger one is answered with `413`. The XML travels JSON-escaped and the certificate base64-encoded, so a body is
 noticeably larger than the data set; raise the limit for very large E-Bilanz or KSt data sets.
 
 eric-rest logs JSON lines to stdout, ERiC's own log included. `logger` tells them apart: `eric-rest` for the
-service's records, `eric` for ERiC's, which carry its level and, after start-up, its `category`. `ERIC_LOG_LEVEL`
-filters ERiC's records (`trace`, `debug`, `info`, `warn`, `error`); `warn` keeps its errors, such as validation
-findings, and drops its call tracing. With `ERIC_LOG_DIR` set, ERiC writes its own `eric.log` into that directory
-instead, and no ERiC records reach stdout.
+service's records, `eric` for ERiC's, which carry its level and, after start-up, its `category`. Each has its own
+level:
 
-Every request gets one `request` record with its method, path, query, status, size and duration; `/healthz`
-logs at debug level, so probes stay out of the log. Request and response bodies and headers are never logged.
+- `ERIC_SERVICE_LOG_LEVEL` filters the service's records (`logger: eric-rest`): `debug`, `info`, `warn`, `error`.
+  `debug` adds the `/healthz` and `/metrics` requests; `warn` drops the access log.
+- `ERIC_LOG_LEVEL` filters ERiC's records (`logger: eric`): `trace`, `debug`, `info`, `warn`, `error`. `warn`
+  keeps its errors, such as validation findings, and drops its call tracing. It has no effect on the service's
+  records.
+
+With `ERIC_LOG_DIR` set, ERiC writes its own `eric.log` into that directory instead, and no ERiC records reach
+stdout.
+
+Every request gets one `request` record with its method, path, query, status, size and duration; `/healthz` and
+`/metrics` log at debug level, so probes and scrapes stay out of the log. Request and response bodies and headers are never logged.
 
 ### Securing it
 
@@ -109,7 +120,15 @@ needs both.
 ## API
 
 The contract is [`api/openapi.yaml`](api/openapi.yaml), also served at `GET /openapi.yaml` with the running
-version. `GET /healthz` answers 204 once ERiC is loaded.
+version, and as JSON at `GET /openapi.json`. `GET /healthz` answers 204 once ERiC is loaded.
+
+`GET /metrics` serves Prometheus metrics: `eric_rest_http_requests_total` and
+`eric_rest_http_request_duration_seconds` by route (the endpoint's pattern, such as `/tax-offices/{number}`), method
+and status; `eric_rest_eric_calls_total` and `eric_rest_eric_call_duration_seconds` by ERiC operation, with the
+result `ok`, `rejected` (ERiC returned an error code), `failed` or `cancelled`; `eric_rest_eric_process_results_total`
+by the return code of `/process` (`0` is success); and ERiC's queue, which runs one call at a time:
+`eric_rest_eric_queue_waiting`, `eric_rest_eric_queue_running` and `eric_rest_eric_queue_wait_seconds`. Go's
+runtime and process metrics come along.
 
 `POST /process` validates a complete ELSTER XML data set, optionally prints it and sends it:
 
