@@ -113,18 +113,22 @@ Helm chart on `ghcr.io/siemendev/charts/eric-rest` and the tarballs. eric-rest r
 **Allowed without asking:**
 
 - Reading everything: releases, workflow runs and logs, images, attestations, issues and pull requests.
-- Pulling any published image or tarball and running it locally or on a CI runner with the test manufacturer ID
-  `74931`: `GET /healthz`, `/version`, `/openapi.yaml`, the helper endpoints (`/identifiers/check`,
+- Pulling any published image or tarball and running it locally or on a CI runner with the operator's manufacturer
+  ID (see Test surfaces): `GET /healthz`, `/version`, `/openapi.yaml`, the helper endpoints (`/identifiers/check`,
   `/tax-numbers/convert`, `/states…`, `/test-tax-offices`, `/tax-offices/…`, `/data-types/…/selection-lists` and
   their deprecated 1.0 routes), `POST /data-sets/validate`, `POST /data-sets/print` and `POST /process` without
-  `send`.
+  `send`. The test manufacturer ID `74931` is enough to start an image and for the helpers; ERiC refuses it for
+  every data set.
+- Test sends to ELSTER: data sets with a `Testmerker`, signed with ERiC's test certificate, through the e2e suite
+  (`go test -tags e2e ./e2e`) or the `e2e` workflow. ELSTER treats them as test cases.
 - Pushing release bookkeeping to `main` and the release tag, as described above.
 - Editing the text of the GitHub release this session published, to fix a mistake in it.
 - Commenting on issues the release fixed and closing them.
 
 **Never without the user:**
 
-- Sending anything to ELSTER (`POST /data-sets/send`, `POST /process` with `send`), even with a Testmerker.
+- Sending a data set without a `Testmerker` (`live: true`), or with a certificate other than ERiC's test
+  certificate.
 - Deleting or moving a tag, a release or an image tag; marking a release as pre-release.
 - Changing repository settings, branch rules or secrets.
 
@@ -133,15 +137,23 @@ Helm chart on `ghcr.io/siemendev/charts/eric-rest` and the tarballs. eric-rest r
 
 ## Test surfaces
 
-- **Local Docker:** `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z`.
+- **Local Docker:** `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=$ERIC_E2E_MANUFACTURER_ID ghcr.io/siemendev/eric-rest:X.Y.Z`.
   Probe: `docker info` answers. If not, the user starts Docker.
+- **The operator's manufacturer ID:** not in the repository; it is the repository secret `ERIC_MANUFACTURER_ID`,
+  which no one can read back. Probe: `ERIC_E2E_MANUFACTURER_ID` is set in the environment. If not, ask the user for
+  it; without it, data set checks run only through the `e2e` workflow.
+- **ERiC's test certificate:** `docker buildx build --target testdata --output type=local,dest=e2e/testdata .`
+  exports it from the pinned ERiC download (PIN `123456`); it is never committed.
+- **End-to-end suite:** against a running image,
+  `ERIC_E2E_URL=http://localhost:8080 ERIC_E2E_MANUFACTURER_ID=… go test -tags e2e -count=1 -v ./e2e` runs every
+  endpoint, a real UStVA validation and print, and a test send to ELSTER (`TestSend`). `TestLStA` needs the
+  `company` package or larger; against a smaller one it skips.
+- **`e2e` workflow:** `gh workflow run e2e --ref vX.Y.Z` builds the tag and runs the suite with the secret, the
+  test send included; no local manufacturer ID needed. It also runs on every push to `main` and `*.x` and weekly.
 - **GitHub:** probe `gh api repos/siemendev/eric-rest --jq .permissions.admin` prints `true`. If not, the user runs
   `gh auth login` with the account that owns the repository.
 - **CI runners:** the release workflow's smoke jobs start every image on amd64 and arm64; their result counts as
   the verification that the images start.
-
-There is no test certificate yet; a test send against ELSTER is not part of any verification until one exists and
-this section says so.
 
 ## Debrief rules
 
