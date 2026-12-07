@@ -60,9 +60,10 @@ Every option is a flag or an environment variable; the flag wins.
 | `--log-dir`         | `ERIC_LOG_DIR`         | unset                                |
 
 eric-rest logs JSON lines to stdout, ERiC's own log included. `logger` tells them apart: `eric-rest` for the
-service's records, `eric` for ERiC's, which carry its level and, after start-up, its `category`. `ERIC_LOG_LEVEL` filters them (`trace`, `debug`, `info`, `warn`,
-`error`); `warn` keeps ERiC's errors, such as validation findings, and drops its call tracing. With `ERIC_LOG_DIR`
-set, ERiC writes its own `eric.log` into that directory instead, and no ERiC messages reach stdout.
+service's records, `eric` for ERiC's, which carry its level and, after start-up, its `category`. `ERIC_LOG_LEVEL`
+filters ERiC's records (`trace`, `debug`, `info`, `warn`, `error`); `warn` keeps its errors, such as validation
+findings, and drops its call tracing. With `ERIC_LOG_DIR` set, ERiC writes its own `eric.log` into that directory
+instead, and no ERiC records reach stdout.
 
 ## API
 
