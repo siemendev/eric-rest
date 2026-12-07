@@ -65,6 +65,9 @@ filters ERiC's records (`trace`, `debug`, `info`, `warn`, `error`); `warn` keeps
 findings, and drops its call tracing. With `ERIC_LOG_DIR` set, ERiC writes its own `eric.log` into that directory
 instead, and no ERiC records reach stdout.
 
+Every request gets one `request` record with its method, path, query, status, size and duration; `/healthz`
+logs at debug level, so probes stay out of the log. Request and response bodies and headers are never logged.
+
 ## API
 
 The contract is [`api/openapi.yaml`](api/openapi.yaml), also served at `GET /openapi.yaml`. `GET /healthz` answers
@@ -109,6 +112,18 @@ curl -s localhost:8080/tax-numbers -H 'Content-Type: application/json' -d '{"not
 ```
 
 When ERiC turns the input down, the answer is a `422` with ERiC's return code and text.
+
+Every answer carries an `X-Request-ID` header: the caller's own, if it sent one of at most 128 letters, digits and
+`._:-`, otherwise a generated one. Every log record of the request carries it as `requestId`.
+
+ERiC is single-threaded, so an instance runs its ERiC calls one at a time, in the order they arrive. A send waits
+for ELSTER's servers and holds up every request behind it; to handle more at once, run more instances. A request
+whose client gives up while it waits never reaches ERiC, so a send whose caller is gone does not go out; the
+access log shows it with status `499`. A call ERiC has already started runs to the end.
+
+eric-rest has no authentication of its own. Anyone who reaches it can send data sets under the operator's
+manufacturer ID, so it must only be reachable by the applications that use it: on an internal network, or behind
+a proxy that authenticates.
 
 ## Packages
 
