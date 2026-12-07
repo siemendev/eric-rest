@@ -71,7 +71,8 @@ with their feature branch's pull request.
    `git tag -a vX.Y.Z -m vX.Y.Z <cut commit> && git push origin vX.Y.Z`.
 3. Watch the release workflow until it ends: `gh run watch $(gh run list --workflow release --limit 1 --json databaseId -q '.[0].databaseId') --exit-status`.
    It runs the tests and the changelog check, builds a tarball and a multi-arch image per package and variant (with and without `-slim`), attests them,
-   starts every image on amd64 and arm64, and publishes the GitHub release. A failed job is the gate: report it,
+   starts every image on amd64 and arm64, pushes the Helm chart with the release's version, attests it, and publishes
+   the GitHub release. A failed job is the gate: report it,
    fix it in a new pull request, and release the fix as the next patch version — never move or delete the tag.
 4. A release from `N.x`: open the merge-up pull request to the next branch up, as far as `main`.
 5. A major version: create `<major>.x` from the tag and push it
@@ -87,6 +88,9 @@ with their feature branch's pull request.
   `:X` has the same digest; so does `:latest` when this is the highest version released. `:X.Y.Z-slim` and `:X-slim`
   share one too, and `:slim` when it is the highest.
 - `gh attestation verify oci://ghcr.io/siemendev/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes.
+- `helm show chart oci://ghcr.io/siemendev/charts/eric-rest --version X.Y.Z` shows `appVersion: X.Y.Z`, without
+  logging in to ghcr.io, and `gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:X.Y.Z --repo siemendev/eric-rest`
+  passes.
 
 ### Rollback notes
 
@@ -103,8 +107,8 @@ longer latest) and say why in its text; re-tag `latest` only by publishing the n
 
 ## Autonomy on production
 
-"Production" is what a release publishes: the GitHub release, the images on `ghcr.io/siemendev/eric-rest` and the
-tarballs. eric-rest runs nowhere on our side; people run it themselves.
+"Production" is what a release publishes: the GitHub release, the images on `ghcr.io/siemendev/eric-rest`, the
+Helm chart on `ghcr.io/siemendev/charts/eric-rest` and the tarballs. eric-rest runs nowhere on our side; people run it themselves.
 
 **Allowed without asking:**
 

@@ -19,12 +19,13 @@ running an old release is not an option for sending anyway.
 
 ## Verifying a release
 
-Every release file and image carries a build provenance attestation, made by the release workflow in this
+Every release file, image and Helm chart carries a build provenance attestation, made by the release workflow in this
 repository:
 
 ```bash
 gh attestation verify eric-rest_<version>_<variant>_linux_amd64.tar.gz --repo siemendev/eric-rest
 gh attestation verify oci://ghcr.io/siemendev/eric-rest:<version>-<variant> --repo siemendev/eric-rest
+gh attestation verify oci://ghcr.io/siemendev/charts/eric-rest:<version> --repo siemendev/eric-rest
 ```
 
 The images also carry an SBOM:

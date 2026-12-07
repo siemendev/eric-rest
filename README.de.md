@@ -74,6 +74,17 @@ tar xzf eric-rest_*_small-business_linux_amd64.tar.gz && cd eric-rest_*_small-bu
 ./eric-rest --manufacturer-id 12345
 ```
 
+Kubernetes, mit dem Helm-Chart, das mit jeder Version erscheint:
+
+```bash
+helm install eric-rest oci://ghcr.io/siemendev/charts/eric-rest --set manufacturerId=12345
+```
+
+[`deploy/`](deploy/README.md) (englisch) beschreibt die Optionen des Charts und hat fertige Setups für Kubernetes ohne
+Helm, Docker Compose, Google Cloud Run, Azure Container Apps und AWS, mit dem, worauf es jeweils ankommt: ERiC
+bearbeitet pro Instanz einen Aufruf nach dem anderen, Plattformen, die nach gleichzeitigen Anfragen skalieren,
+brauchen deshalb eine niedrige Concurrency pro Instanz.
+
 ### Optionen
 
 Jede Option ist ein Flag oder eine Umgebungsvariable; das Flag gewinnt.

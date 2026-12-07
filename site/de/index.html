@@ -146,15 +146,20 @@
 </section>
 
 <div class="cta" id="starten">
-  <div class="term"><span class="p">$</span> docker run --rm -p 8080:8080 \
+  <div class="term"><span class="c"># Docker</span>
+<span class="p">$</span> docker run --rm -p 8080:8080 \
     -e ERIC_MANUFACTURER_ID=12345 \
     ghcr.io/siemendev/eric-rest:small-business
-<span class="p">$</span> curl -s localhost:8080/healthz -w '%{http_code}\n'
-204</div>
+
+<span class="c"># Kubernetes</span>
+<span class="p">$</span> helm install eric-rest \
+    oci://ghcr.io/siemendev/charts/eric-rest \
+    --set manufacturerId=12345</div>
   <div>
     <h2>Starten</h2>
     <p class="intro">Als Docker-Image für linux/amd64 und linux/arm64 oder als Tarball für Linux x86-64 aus den <a href="https://github.com/siemendev/eric-rest/releases">Releases</a>. Ersetze 12345 durch deine eigene Hersteller-ID.</p>
-    <p style="margin-top:22px"><a class="btn" href="../api/" hreflang="en">Zur API-Referenz</a><a class="btn ghost" href="https://github.com/siemendev/eric-rest/blob/main/README.de.md">Zur README</a></p>
+    <p class="intro">Auf Kubernetes mit dem Helm-Chart, das mit jeder Version erscheint. <a href="https://github.com/siemendev/eric-rest/tree/main/deploy#readme" hreflang="en">Fertige Setups</a> für Cloud Run, Azure Container Apps, AWS und Docker Compose.</p>
+    <div class="actions" style="margin-top:22px"><a class="btn" href="../api/" hreflang="en">Zur API-Referenz</a><a class="btn ghost" href="https://github.com/siemendev/eric-rest/blob/main/README.de.md">Zur README</a></div>
   </div>
 </div>
 

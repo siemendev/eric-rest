@@ -1,0 +1,13 @@
+eric-rest {{ .Chart.AppVersion | default "(development chart)" }} runs as {{ include "eric-rest.image" . }}.
+
+Inside the cluster: {{ include "eric-rest.scheme" . }}://{{ include "eric-rest.fullname" . }}.{{ .Release.Namespace }}.svc:{{ .Values.service.port }}
+
+Try it:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "eric-rest.fullname" . }} 8080:{{ .Values.service.port }}
+  curl -s{{ if .Values.tls.existingSecret }}k{{ end }} {{ include "eric-rest.scheme" . }}://localhost:8080/healthz -w '%{http_code}\n'
+{{- if and (not (include "eric-rest.tokensSecret" .)) (not .Values.tls.clientCA.existingSecret) }}
+
+WARNING: no authentication. Anyone who reaches the service can send data sets under manufacturer ID
+{{ include "eric-rest.manufacturerId" . }}. Set auth.existingSecret or auth.tokens, or tls.clientCA, or at least
+networkPolicy.enabled with the callers in networkPolicy.from.
+{{- end }}
