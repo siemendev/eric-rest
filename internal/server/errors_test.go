@@ -92,6 +92,26 @@ func errorCases() []errorCase {
 		{"decrypt incomplete", "POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":" "}`, &fakeERiC{}, 400, problemType{}, 0},
 		{"decrypt rejected", "POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, rejected(), 422, errRejected, 610001034},
 		{"decrypt ERiC fails", "POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`, broken(), 500, problemType{}, 0},
+
+		{"validate incomplete", "POST", "/data-sets/validate", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"validate no TransferHeader", "POST", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":"<Elster/>"}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"validate no dataTypeVersion", "POST", "/data-sets/validate", `{"xml":"` + withMarker + `"}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"validate ERiC fails", "POST", "/data-sets/validate", process(withMarker, ""), broken(), 500, problemType{}, 0},
+		{"send incomplete", "POST", "/data-sets/send", process(withMarker, ""), &fakeERiC{}, 400, problemType{}, 0},
+		{"send no Testmerker", "POST", "/data-sets/send", process(withoutMarker, `,"certificate":"cGZ4","pin":"1"`), &fakeERiC{}, 400, errNoTestmerker, 0},
+		{"send live with Testmerker", "POST", "/data-sets/send", process(withMarker, `,"certificate":"cGZ4","pin":"1","live":true`), &fakeERiC{}, 400, errLiveTestmerker, 0},
+		{"send ERiC fails", "POST", "/data-sets/send", process(withMarker, `,"certificate":"cGZ4","pin":"1"`), broken(), 500, problemType{}, 0},
+		{"print incomplete", "POST", "/data-sets/print", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"print ERiC fails", "POST", "/data-sets/print", process(withMarker, ""), broken(), 500, problemType{}, 0},
+		{"print no PDF", "POST", "/data-sets/print", process(withMarker, ""), &fakeERiC{}, 500, problemType{}, 0},
+		{"identifier incomplete", "POST", "/identifiers/check", `{}`, &fakeERiC{}, 400, problemType{}, 0},
+		{"convert rejected", "POST", "/tax-numbers/convert", `{"elster":"1"}`, rejected(), 422, errRejected, 610001034},
+		{"states garbage", "GET", "/states", "", garbage("TaxOfficeStates"), 500, problemType{}, 0},
+		{"state offices rejected", "GET", "/states/99/tax-offices", "", rejected(), 422, errRejected, 610001034},
+		{"test offices ERiC fails", "GET", "/test-tax-offices", "", broken(), 500, problemType{}, 0},
+		{"data type lists no data", "GET", "/data-types/Nope_1/selection-lists", "", noData(), 404, errNoData, codeNoData},
+		{"inspect rejected", "POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`, rejected(), 422, errRejected, 610001034},
+		{"decrypt data incomplete", "POST", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":" "}`, &fakeERiC{}, 400, problemType{}, 0},
 	}
 }
 
@@ -170,6 +190,17 @@ func TestCancelledIsAProblemOnEveryOperation(t *testing.T) {
 		{"GET", "/selection-lists/ESt_2025", ""},
 		{"POST", "/certificate", `{"certificate":"cGZ4","pin":"1"}`},
 		{"POST", "/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`},
+		{"POST", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `"}`},
+		{"POST", "/data-sets/send", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `","certificate":"cGZ4","pin":"1"}`},
+		{"POST", "/data-sets/print", `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `"}`},
+		{"POST", "/identifiers/check", `{"kind":"iban","value":"x"}`},
+		{"POST", "/tax-numbers/convert", `{"elster":"1"}`},
+		{"GET", "/states", ""},
+		{"GET", "/states/28/tax-offices", ""},
+		{"GET", "/test-tax-offices", ""},
+		{"GET", "/data-types/ESt_2025/selection-lists", ""},
+		{"POST", "/certificates/inspect", `{"certificate":"cGZ4","pin":"1"}`},
+		{"POST", "/data-retrieval/decrypt", `{"certificate":"cGZ4","pin":"1","data":"MIIB"}`},
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -199,6 +230,11 @@ func TestProblemBodyIsTheSpecsError(t *testing.T) {
 	}
 	if got, want := keys(reflect.TypeFor[body]()), keys(reflect.TypeFor[api.Error]()); !slices.Equal(got, want) {
 		t.Fatalf("body %v, api.Error %v", got, want)
+	}
+	got := append(keys(reflect.TypeFor[body]()), keys(reflect.TypeFor[dataSetDetails]())...)
+	slices.Sort(got)
+	if want := keys(reflect.TypeFor[api.RejectedDataSet]()); !slices.Equal(got, want) {
+		t.Fatalf("body and dataSetDetails %v, api.RejectedDataSet %v", got, want)
 	}
 }
 

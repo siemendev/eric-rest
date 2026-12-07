@@ -87,44 +87,89 @@ var checks = map[api.CheckRequestKind]eric.Check{
 }
 
 func (s *Server) Check(ctx context.Context, request api.CheckRequestObject) (api.CheckResponseObject, error) {
-	req := request.Body
+	out, p := s.check(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.Check200JSONResponse(out), nil
+}
+
+func (s *Server) CheckIdentifier(ctx context.Context, request api.CheckIdentifierRequestObject) (api.CheckIdentifierResponseObject, error) {
+	out, p := s.check(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.CheckIdentifier200JSONResponse(out), nil
+}
+
+func (s *Server) check(ctx context.Context, req *api.CheckRequest) (api.CheckResult, *problem) {
 	if req == nil || strings.TrimSpace(req.Value) == "" {
-		return badRequest("kind and value are required"), nil
+		return fail[api.CheckResult](badRequest("kind and value are required"))
 	}
 	kind, ok := checks[req.Kind]
 	if !ok {
-		return badRequest("unknown kind " + strconv.Quote(string(req.Kind))), nil
+		return fail[api.CheckResult](badRequest("unknown kind " + strconv.Quote(string(req.Kind))))
 	}
 	err := s.ERiC.Check(ctx, kind, strings.TrimSpace(req.Value))
 	if ended(err) {
-		return cancelled, nil
+		return fail[api.CheckResult](cancelled)
 	}
 	if err == nil {
-		return api.Check200JSONResponse{Valid: true}, nil
+		return api.CheckResult{Valid: true}, nil
 	}
 	if p, ok := s.rejection(ctx, err); ok {
-		return api.Check200JSONResponse{Valid: false, Code: &p.code, Message: &p.detail}, nil
+		return api.CheckResult{Valid: false, Code: &p.code, Message: &p.detail}, nil
 	}
-	return failed(err), nil
+	return fail[api.CheckResult](failed(err))
+}
+
+// fail is an operation's answer when it ends in p.
+func fail[T any](p problem) (T, *problem) {
+	var zero T
+	return zero, &p
+}
+
+// answered turns error answers from ERiC into problems: a rejection or, otherwise, the service's failure.
+func (s *Server) answered(ctx context.Context, err error) *problem {
+	if ended(err) {
+		return &cancelled
+	}
+	if p, ok := s.rejection(ctx, err); ok {
+		return &p
+	}
+	p := failed(err)
+	return &p
 }
 
 func (s *Server) TaxNumber(ctx context.Context, request api.TaxNumberRequestObject) (api.TaxNumberResponseObject, error) {
-	req := request.Body
+	out, p := s.taxNumber(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.TaxNumber200JSONResponse(out), nil
+}
+
+func (s *Server) ConvertTaxNumber(ctx context.Context, request api.ConvertTaxNumberRequestObject) (api.ConvertTaxNumberResponseObject, error) {
+	out, p := s.taxNumber(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.ConvertTaxNumber200JSONResponse(out), nil
+}
+
+func (s *Server) taxNumber(ctx context.Context, req *api.TaxNumberRequest) (api.TaxNumber, *problem) {
 	if req == nil {
 		req = &api.TaxNumberRequest{}
 	}
 	elster, notice := value(req.Elster), value(req.Notice)
 	state, office := value(req.State), value(req.TaxOffice)
-	bad := func(msg string) (api.TaxNumberResponseObject, error) {
-		return badRequest(msg), nil
-	}
 	switch {
 	case (elster == "") == (notice == ""):
-		return bad("either elster or notice is required")
+		return fail[api.TaxNumber](badRequest("either elster or notice is required"))
 	case notice != "" && state == "" && office == "":
-		return bad("notice needs state or taxOffice")
+		return fail[api.TaxNumber](badRequest("notice needs state or taxOffice"))
 	case elster != "" && (state != "" || office != ""):
-		return bad("state and taxOffice only go with notice")
+		return fail[api.TaxNumber](badRequest("state and taxOffice only go with notice"))
 	}
 
 	var err error
@@ -136,16 +181,10 @@ func (s *Server) TaxNumber(ctx context.Context, request api.TaxNumberRequestObje
 	if err == nil {
 		notice, err = s.ERiC.FormatTaxNumber(ctx, elster)
 	}
-	if ended(err) {
-		return cancelled, nil
-	}
 	if err != nil {
-		if p, ok := s.rejection(ctx, err); ok {
-			return p, nil
-		}
-		return failed(err), nil
+		return api.TaxNumber{}, s.answered(ctx, err)
 	}
-	return api.TaxNumber200JSONResponse{Elster: elster, Notice: notice}, nil
+	return api.TaxNumber{Elster: elster, Notice: notice}, nil
 }
 
 type officeList struct {
@@ -179,19 +218,31 @@ func parseOffices(data string) ([]api.TaxOfficeEntry, error) {
 }
 
 func (s *Server) TaxOfficeStates(ctx context.Context, _ api.TaxOfficeStatesRequestObject) (api.TaxOfficeStatesResponseObject, error) {
+	list, p := s.states(ctx)
+	if p != nil {
+		return *p, nil
+	}
+	return api.TaxOfficeStates200JSONResponse(list), nil
+}
+
+func (s *Server) States(ctx context.Context, _ api.StatesRequestObject) (api.StatesResponseObject, error) {
+	list, p := s.states(ctx)
+	if p != nil {
+		return *p, nil
+	}
+	return api.States200JSONResponse(list), nil
+}
+
+func (s *Server) states(ctx context.Context) ([]api.TaxOfficeEntry, *problem) {
 	out, err := s.ERiC.TaxOfficeStates(ctx)
 	if ended(err) {
-		return cancelled, nil
+		return fail[[]api.TaxOfficeEntry](cancelled)
 	}
 	if err != nil {
 		s.log(ctx).Error("eric", "err", err)
-		return failed(err), nil
+		return fail[[]api.TaxOfficeEntry](failed(err))
 	}
-	list, err := parseOffices(out)
-	if err != nil {
-		return failed(err), nil
-	}
-	return api.TaxOfficeStates200JSONResponse(list), nil
+	return offices(out)
 }
 
 func (s *Server) TaxOffices(ctx context.Context, request api.TaxOfficesRequestObject) (api.TaxOfficesResponseObject, error) {
@@ -199,6 +250,30 @@ func (s *Server) TaxOffices(ctx context.Context, request api.TaxOfficesRequestOb
 	if (state == "") == !test {
 		return badRequest("either state or test=true is required"), nil
 	}
+	list, p := s.taxOffices(ctx, state, test)
+	if p != nil {
+		return *p, nil
+	}
+	return api.TaxOffices200JSONResponse(list), nil
+}
+
+func (s *Server) StateTaxOffices(ctx context.Context, request api.StateTaxOfficesRequestObject) (api.StateTaxOfficesResponseObject, error) {
+	list, p := s.taxOffices(ctx, strings.TrimSpace(request.State), false)
+	if p != nil {
+		return *p, nil
+	}
+	return api.StateTaxOffices200JSONResponse(list), nil
+}
+
+func (s *Server) TestTaxOffices(ctx context.Context, _ api.TestTaxOfficesRequestObject) (api.TestTaxOfficesResponseObject, error) {
+	list, p := s.taxOffices(ctx, "", true)
+	if p != nil {
+		return *p, nil
+	}
+	return api.TestTaxOffices200JSONResponse(list), nil
+}
+
+func (s *Server) taxOffices(ctx context.Context, state string, test bool) ([]api.TaxOfficeEntry, *problem) {
 	var out string
 	var err error
 	if test {
@@ -206,20 +281,18 @@ func (s *Server) TaxOffices(ctx context.Context, request api.TaxOfficesRequestOb
 	} else {
 		out, err = s.ERiC.TaxOffices(ctx, state)
 	}
-	if ended(err) {
-		return cancelled, nil
-	}
 	if err != nil {
-		if p, ok := s.rejection(ctx, err); ok {
-			return p, nil
-		}
-		return failed(err), nil
+		return nil, s.answered(ctx, err)
 	}
-	list, err := parseOffices(out)
+	return offices(out)
+}
+
+func offices(data string) ([]api.TaxOfficeEntry, *problem) {
+	list, err := parseOffices(data)
 	if err != nil {
-		return failed(err), nil
+		return fail[[]api.TaxOfficeEntry](failed(err))
 	}
-	return api.TaxOffices200JSONResponse(list), nil
+	return list, nil
 }
 
 func (s *Server) TaxOffice(ctx context.Context, request api.TaxOfficeRequestObject) (api.TaxOfficeResponseObject, error) {
@@ -290,18 +363,28 @@ func (s *Server) TaxOffice(ctx context.Context, request api.TaxOfficeRequestObje
 }
 
 func (s *Server) SelectionLists(ctx context.Context, request api.SelectionListsRequestObject) (api.SelectionListsResponseObject, error) {
-	out, err := s.ERiC.SelectionLists(ctx, request.DataTypeVersion, value(request.Params.Field))
-	if ended(err) {
-		return cancelled, nil
+	lists, p := s.selectionLists(ctx, request.DataTypeVersion, value(request.Params.Field))
+	if p != nil {
+		return *p, nil
 	}
+	return api.SelectionLists200JSONResponse(lists), nil
+}
+
+func (s *Server) DataTypeSelectionLists(ctx context.Context, request api.DataTypeSelectionListsRequestObject) (api.DataTypeSelectionListsResponseObject, error) {
+	lists, p := s.selectionLists(ctx, request.DataTypeVersion, value(request.Params.Field))
+	if p != nil {
+		return *p, nil
+	}
+	return api.DataTypeSelectionLists200JSONResponse(lists), nil
+}
+
+func (s *Server) selectionLists(ctx context.Context, dataTypeVersion, field string) ([]api.SelectionList, *problem) {
+	out, err := s.ERiC.SelectionLists(ctx, dataTypeVersion, field)
 	if err != nil {
-		if c := code(err); c == codeNoData || c == codeUnknownDataType {
-			return noData(err), nil
+		if c := code(err); !ended(err) && (c == codeNoData || c == codeUnknownDataType) {
+			return fail[[]api.SelectionList](noData(err))
 		}
-		if p, ok := s.rejection(ctx, err); ok {
-			return p, nil
-		}
-		return failed(err), nil
+		return nil, s.answered(ctx, err)
 	}
 	var doc struct {
 		Lists []struct {
@@ -310,9 +393,9 @@ func (s *Server) SelectionLists(ctx context.Context, request api.SelectionListsR
 		} `xml:"AuswahlListe"`
 	}
 	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
-		return failed(err), nil
+		return fail[[]api.SelectionList](failed(err))
 	}
-	res := api.SelectionLists200JSONResponse{}
+	res := []api.SelectionList{}
 	for _, l := range doc.Lists {
 		values := l.Values
 		if values == nil {
@@ -324,28 +407,37 @@ func (s *Server) SelectionLists(ctx context.Context, request api.SelectionListsR
 }
 
 func (s *Server) Certificate(ctx context.Context, request api.CertificateRequestObject) (api.CertificateResponseObject, error) {
-	req := request.Body
+	out, p := s.certificate(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.Certificate200JSONResponse(out), nil
+}
+
+func (s *Server) InspectCertificate(ctx context.Context, request api.InspectCertificateRequestObject) (api.InspectCertificateResponseObject, error) {
+	out, p := s.certificate(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.InspectCertificate200JSONResponse(out), nil
+}
+
+func (s *Server) certificate(ctx context.Context, req *api.CertificateRequest) (api.Certificate, *problem) {
 	if req == nil || len(req.Certificate) == 0 {
-		return badRequest("certificate is required"), nil
+		return fail[api.Certificate](badRequest("certificate is required"))
 	}
 	out, err := s.ERiC.CertificateDetails(ctx, eric.Certificate{PKCS12: req.Certificate, PIN: req.Pin})
-	if ended(err) {
-		return cancelled, nil
-	}
 	if err != nil {
-		if p, ok := s.rejection(ctx, err); ok {
-			return p, nil
-		}
-		return failed(err), nil
+		return api.Certificate{}, s.answered(ctx, err)
 	}
 	var doc struct {
 		Signature  *certificateKey `xml:"Signaturzertifikateigenschaften"`
 		Encryption *certificateKey `xml:"Verschluesselungszertifikateigenschaften"`
 	}
 	if err := xml.Unmarshal([]byte(out), &doc); err != nil {
-		return failed(err), nil
+		return fail[api.Certificate](failed(err))
 	}
-	return api.Certificate200JSONResponse{Signature: doc.Signature.api(), Encryption: doc.Encryption.api()}, nil
+	return api.Certificate{Signature: doc.Signature.api(), Encryption: doc.Encryption.api()}, nil
 }
 
 type distinguishedName struct {
@@ -416,21 +508,30 @@ func asn1Time(v string) *time.Time {
 }
 
 func (s *Server) Decrypt(ctx context.Context, request api.DecryptRequestObject) (api.DecryptResponseObject, error) {
-	req := request.Body
+	out, p := s.decrypt(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.Decrypt200JSONResponse(out), nil
+}
+
+func (s *Server) DecryptData(ctx context.Context, request api.DecryptDataRequestObject) (api.DecryptDataResponseObject, error) {
+	out, p := s.decrypt(ctx, request.Body)
+	if p != nil {
+		return *p, nil
+	}
+	return api.DecryptData200JSONResponse(out), nil
+}
+
+func (s *Server) decrypt(ctx context.Context, req *api.DecryptRequest) (api.Decrypted, *problem) {
 	if req == nil || len(req.Certificate) == 0 || strings.TrimSpace(req.Data) == "" {
-		return badRequest("certificate and data are required"), nil
+		return fail[api.Decrypted](badRequest("certificate and data are required"))
 	}
 	out, err := s.ERiC.Decode(ctx, eric.Certificate{PKCS12: req.Certificate, PIN: req.Pin}, strings.TrimSpace(req.Data))
-	if ended(err) {
-		return cancelled, nil
-	}
 	if err != nil {
-		if p, ok := s.rejection(ctx, err); ok {
-			return p, nil
-		}
-		return failed(err), nil
+		return api.Decrypted{}, s.answered(ctx, err)
 	}
-	return api.Decrypt200JSONResponse{Data: []byte(out)}, nil
+	return api.Decrypted{Data: []byte(out)}, nil
 }
 
 func trimmed(lines []string) []string {
