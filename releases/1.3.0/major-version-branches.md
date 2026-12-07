@@ -28,7 +28,7 @@ the next one), and upgrade entries that become an `UPGRADING-X.0.md` per major v
 
 ## Verification
 
-- [ ] The release workflow's step "Is this the highest version" printed `latest=true`, `gh release view vX.Y.Z`
+- [x] The release workflow's step "Is this the highest version" printed `latest=true`, `gh release view vX.Y.Z`
       is marked latest, and `:latest`, `:slim` and `:small-business` have the same digests as `:X.Y.Z`,
       `:X.Y.Z-slim` and `:X.Y.Z-small-business`.
 - The `latest=false` path (a release of an older major version) can only run once `2.0.0` exists; checked only

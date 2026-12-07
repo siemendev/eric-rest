@@ -25,15 +25,15 @@ setting, secret or companion change.
 
 ## Verification
 
-- [ ] `gh release view vX.Y.Z` lists 8 tarballs, `private`…`full` each with and without `-slim`, plus the `.bin`
+- [x] `gh release view vX.Y.Z` lists 8 tarballs, `private`…`full` each with and without `-slim`, plus the `.bin`
       and `SHA256SUMS`.
-- [ ] `docker buildx imagetools inspect` shows the same digest for `:X.Y.Z-small-business-slim`, `:X.Y.Z-slim` and
+- [x] `docker buildx imagetools inspect` shows the same digest for `:X.Y.Z-small-business-slim`, `:X.Y.Z-slim` and
       `:slim`, and for `:X.Y.Z-small-business`, `:X.Y.Z` and `:latest`.
-- [ ] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z-slim`:
+- [x] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z-slim`:
       `GET /version` reports `"package": "small-business-slim"`, lists no `libcheck*_2024.so` or older, and
       `GET /selection-lists/ESt_2025` answers 200 while `/selection-lists/ESt_2024` answers 404.
-- [ ] The same with `:X.Y.Z` (full): `GET /version` reports `small-business` and lists `libcheckustva_2017.so`.
-- [ ] The smoke jobs already check that every variant starts and names itself on both platforms; their result
+- [x] The same with `:X.Y.Z` (full): `GET /version` reports `small-business` and lists `libcheckustva_2017.so`.
+- [x] The smoke jobs already check that every variant starts and names itself on both platforms; their result
       counts.
 
 Measured locally before the release (unpacked bundles): private 200 / 90 MB, small-business 450 / 140 MB,
