@@ -29,9 +29,11 @@ every application talks to that. Anything that can send an HTTP request can now 
 
 ## Before you start: self-hosted, under your own licence
 
-ERiC is licensed by the Bayerisches Landesamt für Steuern, not by this project, and its licence does not allow
-offering it as a service to others. So there is no hosted eric-rest: every operator runs it on their own
-infrastructure, under their own ERiC licence and with their own manufacturer ID.
+ERiC is licensed by the Bayerisches Landesamt für Steuern, not by this project. Its licence lets a software
+manufacturer use ERiC only as part of their own software and does not allow passing that right on to others. So
+there is no hosted eric-rest: every operator runs it for their own product, on their own infrastructure, under their
+own ERiC licence and with their own manufacturer ID. That product may be a hosted service; eric-rest itself cannot be
+offered to others.
 
 1. Get access to the ELSTER developer area (<https://www.elster.de/elsterweb/entwickler>).
 2. Accept ERiC's licence agreement there. It also ships as `ERiC-lizenz.pdf` in every release and image.
