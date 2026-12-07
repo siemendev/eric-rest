@@ -5,6 +5,8 @@
 [![Go Report Card](https://goreportcard.com/badge/github.com/siemendev/eric-rest)](https://goreportcard.com/report/github.com/siemendev/eric-rest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
+**English** · [Deutsch](README.de.md)
+
 A small HTTP service with an OpenAPI contract around ERiC, the C library the German tax administration provides
 for submitting tax data to ELSTER. Your application talks JSON over HTTP; eric-rest validates the data set,
 prints it as PDF if asked, and sends it.
@@ -17,7 +19,7 @@ checks it against a pinned SHA-256.
 - Safe by default. A data set without a `Testmerker` (a real return) is only sent with `send.live: true`.
 - Your manufacturer ID (Hersteller-ID) is set once on the service and written into every data set.
 
-The project page with the API reference: <https://siemendev.github.io/eric-rest/>.
+The project page with the API reference: <https://siemendev.github.io/eric-rest/>, also in German.
 
 ## Why eric-rest exists
 
@@ -185,8 +187,8 @@ go generate ./...   # after changing api/openapi.yaml
 docker buildx build --target bundle --output type=local,dest=dist .
 ```
 
-The project page is in [`site/`](site); the `pages` workflow publishes it with the API reference generated from
-`api/openapi.yaml`.
+The project page is in [`site/`](site), its German version in `site/de/`; the `pages` workflow publishes it with
+the API reference generated from `api/openapi.yaml`.
 
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for reporting
 vulnerabilities. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).

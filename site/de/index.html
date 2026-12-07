@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eric-rest: ERiC hinter einer HTTP-API</title>
+<meta name="description" content="Ein selbst betriebener HTTP-Dienst mit OpenAPI-Vertrag um ERiC, die C-Bibliothek der Steuerverwaltung für ELSTER. Steuerdaten aus jeder Sprache prüfen, drucken und senden.">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2313294B'/%3E%3Crect x='9' y='9' width='14' height='14' fill='%23FFCC00'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../style.css">
+<link rel="alternate" hreflang="en" href="https://siemendev.github.io/eric-rest/">
+<link rel="alternate" hreflang="de" href="https://siemendev.github.io/eric-rest/de/">
+<link rel="alternate" hreflang="x-default" href="https://siemendev.github.io/eric-rest/">
+</head>
+<body>
+<div class="wrap">
+<header><a class="brand" href="./">eric-rest</a><div><nav aria-label="Hauptnavigation"><a href="#warum">Warum</a><a href="#selbst-betrieben">Selbst betrieben</a><a href="#pakete">Pakete</a><a href="../api/" hreflang="en">API-Referenz</a><a href="https://github.com/siemendev/eric-rest">GitHub</a></nav><span class="lang"><a href="../" hreflang="en" lang="en" title="English">EN</a> · <span aria-current="page">DE</span></span></div></header>
+
+<div class="hero">
+  <h1>ERiC, hinter einer <span class="nobr">HTTP-API</span>.</h1>
+  <p>ERiC ist die C-Bibliothek, mit der die Steuerverwaltung das Senden von Steuerdaten an ELSTER ermöglicht. eric-rest packt sie in einen kleinen Dienst, den du selbst betreibst. Deine Anwendung muss nur noch JSON sprechen.</p>
+  <div class="actions"><a class="btn" href="#starten">Starten</a><a class="btn ghost" href="../api/" hreflang="en">Zur API-Referenz</a></div>
+</div>
+
+<div class="flow" id="ablauf" role="img" aria-label="Deine Anwendung sendet JSON an eric-rest. eric-rest ruft ERiC auf, das die signierten Daten an ELSTER sendet. eric-rest und ERiC laufen auf deiner eigenen Infrastruktur.">
+  <svg class="horizontal" viewBox="0 0 1100 230" aria-hidden="true">
+    <rect class="zone" x="300" y="22" width="566" height="180"/>
+    <text class="zlabel" x="316" y="46">deine Infrastruktur</text>
+    <path class="wire" d="M200 120 H330 M530 120 H640 M840 120 H920"/>
+    <g class="node"><rect x="10" y="70" width="190" height="100"/><text x="105" y="118" text-anchor="middle">Deine App</text><text class="sub" x="105" y="142" text-anchor="middle">jede Sprache</text></g>
+    <g class="node"><rect x="330" y="70" width="200" height="100"/><text x="430" y="118" text-anchor="middle">eric-rest</text><text class="sub" x="430" y="142" text-anchor="middle">zustandslos, :8080</text></g>
+    <g class="node eric"><rect x="640" y="70" width="200" height="100"/><text x="740" y="118" text-anchor="middle">ERiC</text><text class="sub" x="740" y="142" text-anchor="middle">offiziell, unverändert</text></g>
+    <g class="node"><rect x="920" y="70" width="170" height="100"/><text x="1005" y="118" text-anchor="middle">ELSTER</text><text class="sub" x="1005" y="142" text-anchor="middle">Finanzverwaltung</text></g>
+    <text class="wlabel" x="265" y="106" text-anchor="middle">JSON</text>
+    <text class="wlabel" x="585" y="106" text-anchor="middle">C-Aufrufe</text>
+    <text class="wlabel" x="880" y="106" text-anchor="middle">signiert</text>
+    <circle class="packet" r="7" cy="120" cx="200">
+      <animate attributeName="cx" values="200;330;330;640;640;920" keyTimes="0;.25;.4;.65;.8;1" dur="2.6s" begin=".6s" fill="freeze"/>
+      <animate attributeName="opacity" values="1;1;0" keyTimes="0;.95;1" dur="2.6s" begin=".6s" fill="freeze"/>
+    </circle>
+  </svg>
+  <svg class="vertical" viewBox="0 0 300 560" aria-hidden="true">
+    <rect class="zone" x="20" y="132" width="260" height="276"/>
+    <text class="zlabel" x="132" y="152">selbst betrieben</text>
+    <path class="wire" d="M150 90 V160 M150 240 V310 M150 390 V460"/>
+    <g class="node"><rect x="50" y="10" width="200" height="80"/><text x="150" y="48" text-anchor="middle">Deine App</text><text class="sub" x="150" y="70" text-anchor="middle">jede Sprache</text></g>
+    <g class="node"><rect x="50" y="160" width="200" height="80"/><text x="150" y="198" text-anchor="middle">eric-rest</text><text class="sub" x="150" y="220" text-anchor="middle">zustandslos, :8080</text></g>
+    <g class="node eric"><rect x="50" y="310" width="200" height="80"/><text x="150" y="348" text-anchor="middle">ERiC</text><text class="sub" x="150" y="370" text-anchor="middle">offiziell, unverändert</text></g>
+    <g class="node"><rect x="50" y="460" width="200" height="80"/><text x="150" y="498" text-anchor="middle">ELSTER</text><text class="sub" x="150" y="520" text-anchor="middle">Finanzverwaltung</text></g>
+    <text class="wlabel" x="162" y="122">JSON</text>
+    <text class="wlabel" x="162" y="280">C-Aufrufe</text>
+    <text class="wlabel" x="162" y="430">signiert</text>
+  </svg>
+  <div class="flow-legend">
+    <div><b>Deine App</b>schickt den XML-Datensatz und, zum Senden, das Zertifikat und seine PIN.</div>
+    <div><b>eric-rest</b>ergänzt deine Hersteller-ID und übergibt die Daten an ERiC.</div>
+    <div><b>ERiC</b>prüft, druckt das PDF, verschlüsselt und übermittelt.</div>
+  </div>
+</div>
+
+<section id="warum">
+  <div class="why">
+    <div>
+      <h2>Warum es eric-rest gibt</h2>
+      <p>ERiC ist der einzige Weg, Steuerdaten an ELSTER zu senden, und kommt als <strong>C-Bibliothek, gebaut für x86-64 und PowerPC</strong>. Um sie zu nutzen, muss dein Programm sie laden, ihre Funktionen mit dem richtigen Speicherlayout aufrufen und sie in einem eigenen Prozess am Laufen halten.</p>
+      <p>Das ist weit entfernt davon, wie Software heute meist gebaut wird. Unsere eigenen Anwendungen sind in Sprachen geschrieben, die nicht direkt mit einer C-Bibliothek sprechen können, und laufen auf Maschinen, für die ERiC nie gebaut wurde. Also haben wir ERiC einmal hinter HTTP gestellt, und jede Anwendung spricht mit diesem Dienst.</p>
+      <p>eric-rest ist dieser Dienst, offen für alle, die dasselbe Problem haben.</p>
+    </div>
+    <div>
+      <div class="reach" role="table" aria-label="Was direkt mit ERiC spricht und was über eric-rest">
+        <div class="reach-row" role="row"><div role="columnheader">Deine Anwendung</div><div role="columnheader">ERiC</div><div role="columnheader">eric-rest</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>C, C++</b><span>auf x86-64 oder PowerPC</span></div><div class="yes" role="cell">ja</div><div class="yes" role="cell">ja</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>PHP, Python, Ruby, Node.js</b><span>braucht eine FFI-Schicht samt Tücken</span></div><div class="no" role="cell">schwer</div><div class="yes" role="cell">ja</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>Java, .NET, Go, Rust</b><span>native Bindings zu pflegen</span></div><div class="no" role="cell">schwer</div><div class="yes" role="cell">ja</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>arm64-Server, Apple Silicon</b><span>kein ERiC-Build dafür</span></div><div class="no" role="cell">nein</div><div class="yes" role="cell">ja</div></div>
+        <div class="reach-row" role="row"><div role="cell"><b>Serverless, No-Code-Tools</b><span>alles, was HTTP senden kann</span></div><div class="no" role="cell">nein</div><div class="yes" role="cell">ja</div></div>
+      </div>
+      <p class="reach-note">Auf arm64 läuft ERiC im Image unter Emulation. Langsamer, aber schnell genug zum Prüfen und Senden von Erklärungen.</p>
+    </div>
+  </div>
+</section>
+
+<section id="selbst-betrieben">
+  <div class="self">
+    <h2>Selbst betrieben, unter deiner eigenen Lizenz</h2>
+    <p class="lead">Es gibt kein gehostetes eric-rest, und es kann keines geben: <strong>Die Lizenz von ERiC erlaubt die Nutzung nur als Teil deiner eigenen Software und nicht, dieses Recht an andere weiterzugeben.</strong> Deshalb betreibt jeder eric-rest für sein eigenes Produkt, auf eigener Infrastruktur, unter eigener ERiC-Lizenz und mit eigener Hersteller-ID. Dein Produkt darf durchaus ein gehosteter Dienst sein; eric-rest selbst darf anderen nicht angeboten werden. Ohne Hersteller-ID startet es nicht.</p>
+    <ol class="steps">
+      <li><b>Als Entwickler registrieren</b><p>Zugang zum <a href="https://www.elster.de/elsterweb/entwickler">ELSTER-Entwicklerbereich</a> beantragen.</p></li>
+      <li><b>ERiC-Lizenz annehmen</b><p>Den Lizenzvertrag des Bayerischen Landesamts für Steuern. Er liegt jedem Release als <code>ERiC-lizenz.pdf</code> bei.</p></li>
+      <li><b>Hersteller-ID beantragen</b><p>Deine eigene Hersteller-ID. Sie steht in jedem Datensatz, den du sendest.</p></li>
+      <li><b>eric-rest starten</b><p>Image oder Binary mit deiner ID starten, neben deiner Anwendung.</p></li>
+    </ol>
+    <div class="duties">
+      <h3>Was die ERiC-Lizenz von deiner Anwendung verlangt</h3>
+      <ul>
+        <li><b>Deine Nutzer vorher informieren.</b> Zeig ihnen den Datenschutzhinweis der Steuerverwaltung und ihr Informationsschreiben zur DSGVO, und weise darauf hin, dass ERiC Logdateien schreibt. Die Texte schreibt die Lizenz vor; anzeigen muss sie deine Anwendung, denn eric-rest hat keine Oberfläche.</li>
+        <li><b>ELSTER gehört nicht in deinen Produktnamen.</b> Du darfst sagen, dass dein Produkt mit ELSTER funktioniert, aber der Name darf das Wort nicht enthalten.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Eine Anfrage, eine Antwort</h2>
+  <p class="intro"><code>POST /process</code> prüft einen Datensatz, druckt ihn auf Wunsch und sendet ihn. Die Antwort enthält den Rückgabecode von ERiC, seine Prüfergebnisse und die Antwort des Servers der Finanzverwaltung.</p>
+  <div class="split">
+    <div><h3>Anfrage</h3><pre>{
+  <span class="k">"dataTypeVersion"</span>: <span class="s">"UStVA_2026"</span>,
+  <span class="k">"xml"</span>: <span class="s">"&lt;Elster xmlns=…&gt;…&lt;/Elster&gt;"</span>,
+  <span class="k">"pdf"</span>: true,
+  <span class="k">"send"</span>: {
+    <span class="k">"certificate"</span>: <span class="s">"MIIKZQIBAzCC…"</span>,
+    <span class="k">"pin"</span>: <span class="s">"123456"</span>
+  }
+}</pre></div>
+    <div><h3>Antwort</h3><pre>{
+  <span class="k">"ok"</span>: true,
+  <span class="k">"code"</span>: 0,
+  <span class="k">"result"</span>: <span class="s">"&lt;EricBearbeitungErfolg&gt;…"</span>,
+  <span class="k">"pdf"</span>: <span class="s">"JVBERi0xLjcK…"</span>,
+  <span class="k">"serverResponse"</span>: <span class="s">"&lt;Elster&gt;…&lt;TransferTicket&gt;…"</span>
+}</pre></div>
+  </div>
+  <p class="intro" style="margin:24px 0 0">Dazu die Hilfsfunktionen von ERiC als JSON: Prüfungen von Steuernummer, Steuer-ID und Bankverbindung, Umrechnung von Steuernummern, das Finanzamtsverzeichnis, die Auswahllisten eines Formulars und die Eigenschaften eines Zertifikats. Alles in der <a href="../api/" hreflang="en">API-Referenz</a> (englisch).</p>
+</section>
+
+<section>
+  <h2>Gebaut für die Nähe zu Zertifikaten</h2>
+  <p class="intro">Der gesamte eigene Code von eric-rest liegt im <a href="https://github.com/siemendev/eric-rest">offenen Repository</a>, du kannst also genau nachlesen, was läuft.</p>
+  <div class="grid3">
+    <div><h3>Zustandslos</h3><p>Zertifikat und PIN kommen mit jeder Sendeanfrage. Nichts wird auf die Platte geschrieben, nichts wird aufbewahrt.</p></div>
+    <div><h3>Keine versehentlichen Erklärungen</h3><p>Ein Datensatz ohne Testmerker, also eine echte Erklärung, wird nur mit <code>send.live: true</code> gesendet.</p></div>
+    <div><h3>Nachprüfbar</h3><p>ERiC wird von der Steuerverwaltung heruntergeladen und gegen einen festen SHA-256 geprüft. Jedes Release trägt eine Build-Provenance-Attestierung.</p></div>
+  </div>
+</section>
+
+<section id="pakete">
+  <h2>Nur die Formulare, die du brauchst</h2>
+  <p class="intro">Die ERiC-Plugins für alle Formulare und Steuerjahre kommen auf 1,5 GB. Jedes Paket baut auf dem vorigen auf. Seine <code>-slim</code>-Variante behält die Formulare ab 2025, genug für aktuelle Erklärungen; die volle Variante reicht bis 2016 zurück.</p>
+  <div class="pk">
+    <div><div class="bar" style="height:27px"><i style="height:12px"></i></div><b>private</b><span class="size">200 MB, slim 90 MB</span><p>Einkommensteuer, Datenabholung, Vollmachten, Einspruch, ElsterNachricht</p></div>
+    <div class="def"><div class="bar" style="height:60px"><i style="height:19px"></i></div><b>small-business</b><span class="size">450 MB, slim 140 MB</span><p>Dazu Umsatzsteuer, EÜR, Gewerbesteuer, ZM. Das Standard-Image.</p></div>
+    <div><div class="bar" style="height:147px"><i style="height:52px"></i></div><b>company</b><span class="size">1,1 GB, slim 390 MB</span><p>Dazu Körperschaftsteuer, E-Bilanz, FEIN, LStA, KapEStA</p></div>
+    <div><div class="bar" style="height:200px"><i style="height:80px"></i></div><b>full</b><span class="size">1,5 GB, slim 600 MB</span><p>Alle Plugins, die ERiC mitbringt</p></div>
+  </div>
+  <div class="pk-legend"><span>alle Steuerjahre ab 2016</span><span class="slim">-slim: ab 2025</span></div>
+</section>
+
+<div class="cta" id="starten">
+  <div class="term"><span class="p">$</span> docker run --rm -p 8080:8080 \
+    -e ERIC_MANUFACTURER_ID=12345 \
+    ghcr.io/siemendev/eric-rest:small-business
+<span class="p">$</span> curl -s localhost:8080/healthz -w '%{http_code}\n'
+204</div>
+  <div>
+    <h2>Starten</h2>
+    <p class="intro">Als Docker-Image für linux/amd64 und linux/arm64 oder als Tarball für Linux x86-64 aus den <a href="https://github.com/siemendev/eric-rest/releases">Releases</a>. Ersetze 12345 durch deine eigene Hersteller-ID.</p>
+    <p style="margin-top:22px"><a class="btn" href="../api/" hreflang="en">Zur API-Referenz</a><a class="btn ghost" href="https://github.com/siemendev/eric-rest/blob/main/README.de.md">Zur README</a></p>
+  </div>
+</div>
+
+<footer>
+  <p>eric-rest steht unter der MIT-Lizenz. ERiC ist Eigentum des Bayerischen Landesamts für Steuern und wird unter dessen eigener Lizenz genutzt. eric-rest ist weder mit der Steuerverwaltung verbunden noch von ihr unterstützt.</p>
+  <nav aria-label="Projekt"><a href="https://github.com/siemendev/eric-rest">GitHub</a><a href="https://github.com/siemendev/eric-rest/releases">Releases</a><a href="https://github.com/siemendev/eric-rest/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/siemendev/eric-rest/blob/main/SECURITY.md">Sicherheit</a></nav>
+</footer>
+</div>
+</body>
+</html>
