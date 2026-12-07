@@ -370,7 +370,9 @@ components:
           description: eric-rest's version.
         package:
           type: string
-          description: The forms package the build carries (`private`, `small-business`, `company`, `full` or `custom`).
+          description: |
+            The forms package the build carries (`private`, `small-business`, `company`, `full` or `custom`), with
+            `-slim` when it carries only the current tax years.
           example: small-business
         libraries:
           type: array

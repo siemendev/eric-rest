@@ -29,33 +29,35 @@ jobs:
     strategy:
       matrix:
         package: [private, small-business, company, full]
+        slim: [false, true]
     runs-on: ubuntu-24.04
     env:
-      NAME: eric-rest_${{ github.ref_name }}_${{ matrix.package }}_linux_amd64
+      VARIANT: ${{ matrix.package }}${{ matrix.slim && '-slim' || '' }}
+      NAME: eric-rest_${{ github.ref_name }}_${{ matrix.package }}${{ matrix.slim && '-slim' || '' }}_linux_amd64
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       - name: Build the bundle
         run: |
           docker buildx build --target bundle --build-arg VERSION="$GITHUB_REF_NAME" \
-            --build-arg ERIC_PACKAGE=${{ matrix.package }} \
-            --cache-from type=gha,scope=${{ matrix.package }} --output type=local,dest="dist/$NAME" .
+            --build-arg ERIC_PACKAGE=${{ matrix.package }} --build-arg ERIC_SLIM=${{ matrix.slim }} \
+            --cache-from "type=gha,scope=$VARIANT" --output type=local,dest="dist/$NAME" .
       - name: The binary starts ERiC
         run: |
           "dist/$NAME/eric-rest" --version
           "dist/$NAME/eric-rest" --manufacturer-id 74931 --listen 127.0.0.1:8080 &
           for i in $(seq 30); do curl -fsS -o /dev/null localhost:8080/healthz && break; sleep 1; done
-          test "$(curl -fsS localhost:8080/version | jq -r .package)" = "${{ matrix.package }}"
+          test "$(curl -fsS localhost:8080/version | jq -r .package)" = "$VARIANT"
       - name: Package
         run: |
           cd dist
           tar czf "$NAME.tar.gz" "$NAME"
-          if [ "${{ matrix.package }}" = small-business ]; then
+          if [ "$VARIANT" = small-business ]; then
             cp "$NAME/eric-rest" "eric-rest_${GITHUB_REF_NAME}_linux_amd64.bin"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: bundle-${{ matrix.package }}
+          name: bundle-${{ env.VARIANT }}
           path: |
             dist/*.tar.gz
             dist/*.bin
@@ -65,7 +67,10 @@ jobs:
     strategy:
       matrix:
         package: [private, small-business, company, full]
+        slim: [false, true]
     runs-on: ubuntu-24.04
+    env:
+      VARIANT: ${{ matrix.package }}${{ matrix.slim && '-slim' || '' }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
@@ -79,15 +84,19 @@ jobs:
         uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5.10.0
         with:
           images: ${{ env.IMAGE }}
-          flavor: latest=${{ matrix.package == 'small-business' }}
+          flavor: latest=${{ env.VARIANT == 'small-business' }}
           tags: |
-            type=semver,pattern={{version}},suffix=-${{ matrix.package }}
-            type=semver,pattern={{major}}.{{minor}},suffix=-${{ matrix.package }}
-            type=semver,pattern={{major}},suffix=-${{ matrix.package }}
-            type=raw,value=${{ matrix.package }}
-            type=semver,pattern={{version}},enable=${{ matrix.package == 'small-business' }}
-            type=semver,pattern={{major}}.{{minor}},enable=${{ matrix.package == 'small-business' }}
-            type=semver,pattern={{major}},enable=${{ matrix.package == 'small-business' }}
+            type=semver,pattern={{version}},suffix=-${{ env.VARIANT }}
+            type=semver,pattern={{major}}.{{minor}},suffix=-${{ env.VARIANT }}
+            type=semver,pattern={{major}},suffix=-${{ env.VARIANT }}
+            type=raw,value=${{ env.VARIANT }}
+            type=semver,pattern={{version}},enable=${{ env.VARIANT == 'small-business' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ env.VARIANT == 'small-business' }}
+            type=semver,pattern={{major}},enable=${{ env.VARIANT == 'small-business' }}
+            type=semver,pattern={{version}},suffix=-slim,enable=${{ env.VARIANT == 'small-business-slim' }}
+            type=semver,pattern={{major}}.{{minor}},suffix=-slim,enable=${{ env.VARIANT == 'small-business-slim' }}
+            type=semver,pattern={{major}},suffix=-slim,enable=${{ env.VARIANT == 'small-business-slim' }}
+            type=raw,value=slim,enable=${{ env.VARIANT == 'small-business-slim' }}
       - id: build
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
@@ -99,10 +108,11 @@ jobs:
           build-args: |
             VERSION=${{ github.ref_name }}
             ERIC_PACKAGE=${{ matrix.package }}
+            ERIC_SLIM=${{ matrix.slim }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=${{ matrix.package }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.package }}
+          cache-from: type=gha,scope=${{ env.VARIANT }}
+          cache-to: type=gha,mode=max,scope=${{ env.VARIANT }}
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-name: ${{ env.IMAGE }}
@@ -115,6 +125,7 @@ jobs:
       matrix:
         runner: [ubuntu-24.04, ubuntu-24.04-arm]
         package: [private, small-business, company, full]
+        slim: [false, true]
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
@@ -129,7 +140,7 @@ jobs:
           test "$(curl -fsS localhost:8080/version | jq -r .package)" = "$PACKAGE" && exit 0
           docker logs eric-rest; exit 1
         env:
-          PACKAGE: ${{ matrix.package }}
+          PACKAGE: ${{ matrix.package }}${{ matrix.slim && '-slim' || '' }}
 
   release:
     needs: [bundle, smoke]
@@ -157,11 +168,15 @@ jobs:
           {
             awk -v h="## $version " 'index($0, h) == 1 {f = 1; next} /^## / {f = 0} f' src/CHANGELOG.md
             echo
-            echo "Images (linux/amd64, linux/arm64), one per forms package:"
+            echo "Images (linux/amd64, linux/arm64), one per forms package; \`-slim\` carries only the current tax years:"
             echo
-            for p in private small-business company full; do echo "- \`${IMAGE}:${version}-${p}\`"; done
+            echo "| Package | All tax years | Current tax years |"
+            echo "|---|---|---|"
+            for p in private small-business company full; do
+              echo "| $p | \`${IMAGE}:${version}-${p}\` | \`${IMAGE}:${version}-${p}-slim\` |"
+            done
             echo
-            echo "\`${IMAGE}:${version}\` and \`latest\` are \`small-business\`."
+            echo "\`${IMAGE}:${version}\` and \`latest\` are \`small-business\`, \`slim\` is \`small-business-slim\`."
             echo
             echo "Every image and file carries a build provenance attestation: \`gh attestation verify <file> --repo ${GITHUB_REPOSITORY}\`,"
             echo "or \`gh attestation verify oci://${IMAGE}:${version} --repo ${GITHUB_REPOSITORY}\`."

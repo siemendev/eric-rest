@@ -21,7 +21,8 @@ Semver tags `vX.Y.Z` on origin. The release is named `X.Y.Z` (directory, changel
 `git ls-remote --tags origin | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1`.
 
 A new ERiC version is at least a minor bump. A change that removes an endpoint or field, or moves forms out of a
-package, is a major bump.
+package, is a major bump; moving `ERIC_FROM_YEAR` on is not, the `-slim` variants are documented to keep only the
+current tax years.
 
 ## Pushing bookkeeping
 
@@ -47,16 +48,16 @@ only a `v*` tag releases. Debriefs travel with their feature branch's pull reque
 2. Tag exactly the cut commit and push the tag:
    `git tag -a vX.Y.Z -m vX.Y.Z <cut commit> && git push origin vX.Y.Z`.
 3. Watch the release workflow until it ends: `gh run watch $(gh run list --workflow release --limit 1 --json databaseId -q '.[0].databaseId') --exit-status`.
-   It runs the tests and the changelog check, builds a tarball and a multi-arch image per package, attests them,
+   It runs the tests and the changelog check, builds a tarball and a multi-arch image per package and variant (with and without `-slim`), attests them,
    starts every image on amd64 and arm64, and publishes the GitHub release. A failed job is the gate: report it,
    fix it in a new pull request, and release the fix as the next patch version — never move or delete the tag.
 
 ### Confirm live
 
-- `gh release view vX.Y.Z` exists, is marked latest, has 4 tarballs, the `.bin` and `SHA256SUMS`, and its text
+- `gh release view vX.Y.Z` exists, is marked latest, has 8 tarballs, the `.bin` and `SHA256SUMS`, and its text
   starts with the changelog section.
 - `docker buildx imagetools inspect ghcr.io/siemendev/eric-rest:X.Y.Z` lists `linux/amd64` and `linux/arm64`, and
-  `ghcr.io/siemendev/eric-rest:latest` has the same digest.
+  `ghcr.io/siemendev/eric-rest:latest` has the same digest; `:X.Y.Z-slim` and `:slim` share one too.
 - `gh attestation verify oci://ghcr.io/siemendev/eric-rest:X.Y.Z --repo siemendev/eric-rest` passes.
 
 ### Rollback notes
@@ -121,7 +122,7 @@ Additions for this project:
   is `breaking` and claims a major bump.
 - A new ERiC version names the ERiC version and what it brings (new forms, the new minimum version) and claims at
   least a minor bump.
-- Changes to which forms a package carries list the forms moved.
+- Changes to which forms a package carries, or which tax years its `-slim` variant keeps, list the forms moved.
 
 ## Release notes
 

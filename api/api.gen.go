@@ -299,7 +299,9 @@ type TaxOfficeEntry struct {
 type Version struct {
 	Libraries []Library `json:"libraries"`
 
-	// Package The forms package the build carries (`private`, `small-business`, `company`, `full` or `custom`).
+	// Package The forms package the build carries (`private`, `small-business`, `company`, `full` or `custom`), with
+	// `-slim` when it carries only the current tax years.
+	//
 	//
 	// Example: small-business
 	Package *string `json:"package,omitempty"`
