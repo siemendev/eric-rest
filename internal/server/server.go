@@ -46,6 +46,10 @@ type Server struct {
 	Log            *slog.Logger
 	// MaxBody is the largest request body accepted, DefaultMaxBody when zero.
 	MaxBody int64
+	// Tokens are the bearer tokens a request may carry; with any, every request except GET /healthz needs one.
+	Tokens []string
+	// RequireClientCert makes every request except GET /healthz need a verified TLS client certificate.
+	RequireClientCert bool
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
@@ -74,14 +78,14 @@ func (s *Server) Handler() http.Handler {
 		},
 	})
 	mux.Handle("/", routeError(mux))
-	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return s.observe(s.authenticate(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.ContentLength > limit {
 			writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
-	}))
+	})))
 }
 
 func (s *Server) responseError(w http.ResponseWriter, r *http.Request, err error) {
