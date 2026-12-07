@@ -13,7 +13,7 @@ documents an open source project needs.
 
 ## Pre-release
 
-- [ ] The first release under the process: `CHANGELOG.md` gets its section from this release's notes, otherwise
+- [x] The first release under the process: `CHANGELOG.md` gets its section from this release's notes, otherwise
       the release workflow stops in its first job.
 
 ## Sequencing & timing

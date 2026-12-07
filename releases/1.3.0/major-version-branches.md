@@ -12,11 +12,11 @@ the next one), and upgrade entries that become an `UPGRADING-X.0.md` per major v
 
 ## Pre-release
 
-- [ ] Before the preflight: the branch `1.x` exists on origin, created from `main` at the commit this release is
+- [x] Before the preflight: the branch `1.x` exists on origin, created from `main` at the commit this release is
       cut from, with the same branch rule as `main`, and is the repository's default branch. Why: from this
       release on, `1.y.z` releases come from `1.x` (RELEASING.md, Versioning). Creating the branch rule and changing
       the default branch are repository settings — ask the user.
-- [ ] The `github-pages` environment allows deployments from `*.x` next to `main`. Why: the project page now
+- [x] The `github-pages` environment allows deployments from `*.x` next to `main`. Why: the project page now
       deploys from the default branch, and the environment's branch policy only lists `main`.
 
 ## Sequencing & timing
