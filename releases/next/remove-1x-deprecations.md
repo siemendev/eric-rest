@@ -1,10 +1,10 @@
 ---
 bump: major — removes the 1.0 routes, the `error` field and the `ERIC_REST_LISTEN` option, changes the error content type and renames a metric
 covers: |
-  8d61052 Drop the ERIC_REST_LISTEN alias
-  688cbb1 Remove the 1.0 routes and the error field
-  65f1ecb Describe 2.0 without the 1.0 routes and the error field
-  639ce8b Mark the 2.0 upgrade entries as removed
+  309daef Drop the ERIC_REST_LISTEN alias
+  6b977bd Remove the 1.0 routes and the error field
+  e73ac92 Describe 2.0 without the 1.0 routes and the error field
+  c033590 Mark the 2.0 upgrade entries as removed
 area: api
 ---
 # remove-1x-deprecations
