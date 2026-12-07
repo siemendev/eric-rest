@@ -40,6 +40,12 @@ offered to others.
 3. Apply for your own manufacturer ID. eric-rest does not start without one.
 4. Run eric-rest next to your application, as below.
 
+ERiC's licence also puts duties on your application, which eric-rest cannot take over as it has no user interface:
+
+- Before your users use it, show them the tax administration's data protection notice and its information letter
+  on the GDPR, and tell them that ERiC writes log files. The licence prescribes the texts.
+- Your product's name must not contain "ELSTER". You may say that it works with ELSTER.
+
 ## Run it
 
 eric-rest comes in four packages that differ only in the forms they carry, each also as a `-slim` variant with
