@@ -1,5 +1,6 @@
 ---
-status: open
+status: closed
+closed: 2026-12-07
 announced: n/a
 release: 1.4.0
 cut: bbd20ee57ed0cebe1b503dac26680c999ed82a07
@@ -21,3 +22,6 @@ Verified:
 Open (1 theme, 3 items, all `api-usability`): ERiC turns the test manufacturer ID 74931 down before it validates,
 so findings, the printed PDF and `/process`'s `findings`/`result` against a real ERiC can only be checked with the
 operator's own manufacturer ID. Owed by Patrick Siemen.
+
+Follow-up 2026-12-07: the three data set checks that needed a manufacturer ID ERiC accepts ran against `1.4.0`
+with the operator's own ID and passed. Nothing open.
