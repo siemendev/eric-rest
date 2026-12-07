@@ -3,6 +3,17 @@
 What changed in each release of eric-rest. The newest release is at the top; every section is also the text of
 its [GitHub release](https://github.com/siemendev/eric-rest/releases).
 
+## 1.5.1 (2026-12-07)
+
+The release of 1.5.0 stopped before its GitHub release was published. 1.5.1 is the same release, with the Helm
+chart's build provenance attestation; use it instead of 1.5.0. What is new since 1.4.0 is under 1.5.0 below: a Helm
+chart and ready-made deployment setups.
+
+### Fixed
+
+- The release workflow attests the Helm chart again. 1.5.0's images and chart are published, but without a GitHub
+  release and without an attestation for the chart.
+
 ## 1.5.0 (2026-12-07)
 
 A Helm chart for Kubernetes, released with every version from now on, and ready-made setups for the common
