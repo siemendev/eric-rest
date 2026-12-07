@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/siemendev/eric-rest/api"
@@ -90,7 +92,24 @@ func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthRes
 }
 
 func (s *Server) Spec(context.Context, api.SpecRequestObject) (api.SpecResponseObject, error) {
-	return api.Spec200ApplicationyamlResponse{Body: bytes.NewReader(api.Spec), ContentLength: int64(len(api.Spec))}, nil
+	spec := specWithVersion(api.Spec, s.ServiceVersion)
+	return api.Spec200ApplicationyamlResponse{Body: bytes.NewReader(spec), ContentLength: int64(len(spec))}, nil
+}
+
+var infoVersion = regexp.MustCompile(`(?m)^(info:\n(?:[ #].*\n|\n)*?  version:) .*$`)
+
+// specWithVersion puts the running service's version into the spec's info.version.
+func specWithVersion(spec []byte, version string) []byte {
+	if version == "" {
+		return spec
+	}
+	m := infoVersion.FindSubmatchIndex(spec)
+	if m == nil {
+		return spec
+	}
+	out := append([]byte{}, spec[:m[3]]...)
+	out = append(out, " "+strconv.Quote(version)...)
+	return append(out, spec[m[1]:]...)
 }
 
 func (s *Server) Process(_ context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {

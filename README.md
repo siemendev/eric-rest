@@ -72,8 +72,8 @@ instead, and no ERiC records reach stdout.
 
 ## API
 
-The contract is [`api/openapi.yaml`](api/openapi.yaml), also served at `GET /openapi.yaml`. `GET /healthz` answers
-204 once ERiC is loaded.
+The contract is [`api/openapi.yaml`](api/openapi.yaml), also served at `GET /openapi.yaml` with the running
+version. `GET /healthz` answers 204 once ERiC is loaded.
 
 `POST /process` validates a complete ELSTER XML data set, optionally prints it and sends it:
 

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: eric-rest
-  version: 1.0.0
+  version: dev
   description: |
     Validates, prints and sends ELSTER data sets through ERiC. Stateless: the caller sends the data set and, for a
     send, the software certificate with its PIN; nothing is stored. The operator's manufacturer ID (Hersteller-ID)

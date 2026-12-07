@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/siemendev/eric-rest/api"
 	"github.com/siemendev/eric-rest/internal/eric"
 )
 
@@ -137,17 +138,28 @@ func TestSendNeedsTestMarkerUnlessLive(t *testing.T) {
 	}
 }
 
-func TestSpecIsServed(t *testing.T) {
-	srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, Log: slog.Default()}).Handler())
-	defer srv.Close()
-	resp, err := http.Get(srv.URL + "/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(body), "openapi: 3") {
-		t.Fatalf("status %d", resp.StatusCode)
+func TestSpecIsServedWithTheServiceVersion(t *testing.T) {
+	for _, version := range []string{"v1.4.2", "dev"} {
+		t.Run(version, func(t *testing.T) {
+			srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, ServiceVersion: version, Log: slog.Default()}).Handler())
+			defer srv.Close()
+			resp, err := http.Get(srv.URL + "/openapi.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			body, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(body), "openapi: 3") {
+				t.Fatalf("status %d", resp.StatusCode)
+			}
+			want := "info:\n  title: eric-rest\n  version: \"" + version + "\"\n"
+			if !strings.Contains(string(body), want) {
+				t.Fatalf("no %q in\n%.200s", want, body)
+			}
+			if strings.Count(string(body), "\n") != strings.Count(string(api.Spec), "\n") {
+				t.Fatal("more than the version changed")
+			}
+		})
 	}
 }
 
