@@ -60,7 +60,7 @@ jobs:
         run: |
           helm install eric-rest deploy/helm/eric-rest --set manufacturerId=74931 --set image.tag=1-small-business-slim \
             --wait --timeout 5m
-          helm test eric-rest --logs
+          helm test eric-rest
       - name: The Kustomize base installs
         run: |
           kubectl create namespace plain
@@ -68,4 +68,4 @@ jobs:
           kubectl -n plain apply -k deploy/kubernetes
           kubectl -n plain rollout status deploy/eric-rest --timeout 5m
       - if: failure()
-        run: kubectl get events -A --sort-by=.lastTimestamp | tail -50; kubectl logs -A -l app.kubernetes.io/name=eric-rest --tail 50
+        run: kubectl get events -A --sort-by=.lastTimestamp | tail -50; for ns in default plain; do kubectl -n $ns logs -l app.kubernetes.io/name=eric-rest --tail 50; done
