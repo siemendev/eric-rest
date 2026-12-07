@@ -23,7 +23,8 @@ info:
     certificate signed by that CA. Either missing or wrong is answered with `401`.
 
     The operations marked deprecated are the routes of 1.0, kept until 2.0. They answer as before, with the headers
-    `Deprecation: true` and `Link: <successor>; rel="successor-version"` naming the route to move to.
+    `Deprecation: @1796601600` (an RFC 9745 date) and `Link: <successor>; rel="successor-version"` naming the route
+    to move to.
 security:
   - {}
   - bearerAuth: []
