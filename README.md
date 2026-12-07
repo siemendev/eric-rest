@@ -356,7 +356,7 @@ done, move `ERIC_FROM_YEAR`, the first year the `-slim` variants keep, on by one
 ## Versions
 
 eric-rest follows semantic versioning and stays backwards compatible within a major version; what that covers is
-in [VERSIONING.md](VERSIONING.md). Each major version comes with an `UPGRADING-X.0.md` that says what to change.
+in [VERSIONING.md](VERSIONING.md). Each major version comes with an `UPGRADING-vX.md` that says what to change.
 Maintained: `1.x`.
 
 ## Development
