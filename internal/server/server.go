@@ -49,7 +49,7 @@ var _ api.StrictServerInterface = (*Server)(nil)
 
 func (s *Server) Handler() http.Handler {
 	h := api.Handler(api.NewStrictHandlerWithOptions(s, nil, api.StrictHTTPServerOptions{
-		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
+		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, _ error) {
 			http.Error(w, `{"error":"invalid request"}`, http.StatusBadRequest)
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {

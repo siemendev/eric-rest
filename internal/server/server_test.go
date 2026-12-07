@@ -118,8 +118,9 @@ func TestSpecIsServed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer resp.Body.Close()
 	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != 200 || !strings.HasPrefix(string(body), "openapi: 3") {
+	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(body), "openapi: 3") {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 }
@@ -154,8 +155,8 @@ func TestNoManufacturerIDNoProcessing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resp.Body.Close()
-	if resp.StatusCode != 500 {
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("status %d", resp.StatusCode)
 	}
 }
