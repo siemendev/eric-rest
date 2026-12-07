@@ -88,7 +88,6 @@ func main() {
 		log.Error("open ERiC", "dir", *libDir, "err", err)
 		os.Exit(1)
 	}
-	defer lib.Close()
 
 	srv := &http.Server{
 		Addr: *listen,
@@ -103,17 +102,22 @@ func main() {
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer stop()
+	done := make(chan struct{})
 	go func() {
 		<-ctx.Done()
+		stop()
 		shutdown, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdown)
+		close(done)
 	}()
 
 	log.Info("listening", "addr", *listen, "version", version)
-	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+		lib.Close()
 		log.Error("serve", "err", err)
 		os.Exit(1)
 	}
+	<-done
+	lib.Close()
 }

@@ -20,6 +20,7 @@ const (
 	statusOK = 0
 )
 
+//nolint:unused // mirrors ERiC's eriPrintParameterT, every field keeps the C layout
 type printParams struct {
 	version     uint32
 	preview     uint32
@@ -39,7 +40,7 @@ type cryptoParams struct {
 type api struct {
 	initialise       func(pluginPath, logPath string) int32
 	shutdown         func() int32
-	process          func(data, dataTypeVersion string, flags uint32, print *printParams, crypto *cryptoParams, result, serverResponse uintptr) int32
+	process          func(data, dataTypeVersion string, flags uint32, printing *printParams, crypto *cryptoParams, result, serverResponse uintptr) int32
 	errorText        func(code int32, buffer uintptr) int32
 	openCertificate  func(handle *uint32, container *byte, size uint32, password string) int32
 	closeCertificate func(handle uint32) int32
@@ -182,14 +183,14 @@ func (l *Library) Process(req Request, cert *Certificate) (Result, error) {
 
 func (a *api) run(req Request, cert *Certificate) (Result, error) {
 	flags := uint32(flagValidate)
-	var print *printParams
+	var printing *printParams
 	var pdfName []byte
 	if req.PDFPath != "" {
 		flags |= flagPrint
 		pdfName = cString(req.PDFPath)
-		print = &printParams{version: 4, pdfName: &pdfName[0]}
+		printing = &printParams{version: 4, pdfName: &pdfName[0]}
 		if !req.Send {
-			print.preview = 1
+			printing.preview = 1
 		}
 	}
 
@@ -216,7 +217,7 @@ func (a *api) run(req Request, cert *Certificate) (Result, error) {
 		defer a.bufferFree(server)
 	}
 
-	rc := a.process(req.XML, req.DataTypeVersion, flags, print, crypto, result, server)
+	rc := a.process(req.XML, req.DataTypeVersion, flags, printing, crypto, result, server)
 	runtime.KeepAlive(pdfName)
 	runtime.KeepAlive(pin)
 
