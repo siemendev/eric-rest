@@ -2,6 +2,7 @@
 bump: minor — new option ERIC_LOG_LEVEL, and ERiC's log moves from a file to stdout by default
 covers: |
   a38960b Stream ERiC's log to stdout instead of eric.log
+  f28cc83 Mark eric-rest's own log records with logger eric-rest
 area: operations
 ---
 # eric-log-streaming
