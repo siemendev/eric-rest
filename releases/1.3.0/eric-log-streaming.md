@@ -19,13 +19,13 @@ Checked, nothing needed: no companion change, no new configuration required to s
 
 ## Verification
 
-- [ ] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z` prints
+- [x] `docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 ghcr.io/siemendev/eric-rest:X.Y.Z` prints
       ERiC's start-up lines (`"logger":"eric"`, e.g. `Version der ERiC Kernbibliotheken`) before `listening`.
-- [ ] `POST /process` without `send` and with an invalid data set prints ERiC's validation errors as `ERROR`
+- [x] `POST /process` without `send` and with an invalid data set prints ERiC's validation errors as `ERROR`
       records with a `category`; with `-e ERIC_LOG_LEVEL=warn` only those remain.
-- [ ] With `-e ERIC_LOG_DIR=/tmp/ericlogs` stdout carries no `"logger":"eric"` records and
+- [x] With `-e ERIC_LOG_DIR=/tmp/ericlogs` stdout carries no `"logger":"eric"` records and
       `/tmp/ericlogs/eric.log` exists in the container.
-- [ ] The arm64 image (qemu) shows the same start-up lines: the log callback is the first ERiC → Go callback in
+- [x] The arm64 image (qemu) shows the same start-up lines: the log callback is the first ERiC → Go callback in
       the project and was only run locally on amd64 under emulation.
 
 ## Backfills & migrations

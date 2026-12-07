@@ -22,12 +22,12 @@ documents an open source project needs.
 
 ## Verification
 
-- [ ] `gh attestation verify oci://ghcr.io/siemendev/eric-rest:<version> --repo siemendev/eric-rest` passes.
-- [ ] `gh attestation verify` passes for a downloaded tarball.
-- [ ] `docker buildx imagetools inspect ghcr.io/siemendev/eric-rest:<version> --format '{{ json .SBOM }}'` shows an
+- [x] `gh attestation verify oci://ghcr.io/siemendev/eric-rest:<version> --repo siemendev/eric-rest` passes.
+- [x] `gh attestation verify` passes for a downloaded tarball.
+- [x] `docker buildx imagetools inspect ghcr.io/siemendev/eric-rest:<version> --format '{{ json .SBOM }}'` shows an
       SBOM for both platforms.
-- [ ] The GitHub release text starts with the changelog section.
-- [ ] Every bundle and image contains `NOTICE`.
+- [x] The GitHub release text starts with the changelog section.
+- [x] Every bundle and image contains `NOTICE`.
 
 ## Backfills & migrations
 
