@@ -13,14 +13,76 @@ import (
 	"github.com/siemendev/eric-rest/api"
 )
 
-func writeError(w http.ResponseWriter, status int, msg string) {
+const errorTypes = "https://github.com/siemendev/eric-rest#error-"
+
+// The service's own error types; README.md lists them under Errors.
+var (
+	errRejected       = problemType{errorTypes + "rejected", "ERiC rejected the input"}
+	errNoData         = problemType{errorTypes + "no-data", "ERiC has no data for this"}
+	errNoTestmerker   = problemType{errorTypes + "testmerker-missing", "The data set has no Testmerker"}
+	errLiveTestmerker = problemType{errorTypes + "testmerker-present", "The data set has a Testmerker"}
+	problemTypes      = []problemType{errRejected, errNoData, errNoTestmerker, errLiveTestmerker}
+)
+
+type problemType struct{ uri, title string }
+
+// problem is every error answer. It satisfies each operation's response interface, so handlers return it in
+// place of the generated error responses.
+type problem struct {
+	status int
+	typ    problemType
+	detail string
+	code   int32
+}
+
+func httpProblem(status int, detail string) problem { return problem{status: status, detail: detail} }
+
+// body is the wire shape of api.Error, in RFC 9457's order.
+type body struct {
+	Type      string `json:"type"`
+	Title     string `json:"title"`
+	Status    int    `json:"status"`
+	Detail    string `json:"detail"`
+	RequestID string `json:"requestId"`
+	Error     string `json:"error"`
+	Code      *int32 `json:"code,omitempty"`
+}
+
+func (p problem) write(w http.ResponseWriter) error {
 	h := w.Header()
+	b := body{Type: p.typ.uri, Title: p.typ.title, Status: p.status, Detail: p.detail, Error: p.detail, RequestID: h.Get(requestIDHeader)}
+	if b.Type == "" {
+		b.Type, b.Title = "about:blank", statusText(p.status)
+	}
+	if p.code != 0 {
+		b.Code = &p.code
+	}
 	h.Del("Content-Length")
 	h.Set("Content-Type", "application/json")
 	h.Set("X-Content-Type-Options", "nosniff")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(api.Error{Error: msg})
+	w.WriteHeader(p.status)
+	return json.NewEncoder(w).Encode(b)
 }
+
+func statusText(status int) string {
+	if status == statusClientClosed {
+		return "Client Closed Request"
+	}
+	return http.StatusText(status)
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) { _ = httpProblem(status, msg).write(w) }
+
+func (p problem) VisitProcessResponse(w http.ResponseWriter) error         { return p.write(w) }
+func (p problem) VisitVersionResponse(w http.ResponseWriter) error         { return p.write(w) }
+func (p problem) VisitCheckResponse(w http.ResponseWriter) error           { return p.write(w) }
+func (p problem) VisitTaxNumberResponse(w http.ResponseWriter) error       { return p.write(w) }
+func (p problem) VisitTaxOfficeStatesResponse(w http.ResponseWriter) error { return p.write(w) }
+func (p problem) VisitTaxOfficesResponse(w http.ResponseWriter) error      { return p.write(w) }
+func (p problem) VisitTaxOfficeResponse(w http.ResponseWriter) error       { return p.write(w) }
+func (p problem) VisitSelectionListsResponse(w http.ResponseWriter) error  { return p.write(w) }
+func (p problem) VisitCertificateResponse(w http.ResponseWriter) error     { return p.write(w) }
+func (p problem) VisitDecryptResponse(w http.ResponseWriter) error         { return p.write(w) }
 
 // decodeError explains why a request body could not be decoded without quoting any of it: bodies carry
 // certificates, PINs and tax data.

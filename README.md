@@ -117,8 +117,6 @@ curl -s localhost:8080/tax-numbers -H 'Content-Type: application/json' -d '{"not
 # {"elster":"9181081508155","notice":"181/815/08155"}
 ```
 
-When ERiC turns the input down, the answer is a `422` with ERiC's return code and text.
-
 Every answer carries an `X-Request-ID` header: the caller's own, if it sent one of at most 128 letters, digits and
 `._:-`, otherwise a generated one. Every log record of the request carries it as `requestId`.
 
@@ -126,6 +124,43 @@ ERiC is single-threaded, so an instance runs its ERiC calls one at a time, in th
 for ELSTER's servers and holds up every request behind it; to handle more at once, run more instances. A request
 whose client gives up while it waits never reaches ERiC, so a send whose caller is gone does not go out; the
 access log shows it with status `499`. A call ERiC has already started runs to the end.
+
+### Errors
+
+Every error answer is a JSON object with the fields of [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) (Problem
+Details), plus the request's ID and, when ERiC returned one, its return code:
+
+```json
+{
+  "type": "https://github.com/siemendev/eric-rest#error-rejected",
+  "title": "ERiC rejected the input",
+  "status": 422,
+  "detail": "Ungültige Steuernummer.",
+  "requestId": "3W4WGIZ4JOONEPD245TX5YCNL5",
+  "error": "Ungültige Steuernummer.",
+  "code": 610001034
+}
+```
+
+The content type stays `application/json`. `error` repeats `detail` for older clients; it is deprecated and goes away
+in 2.0. Plain HTTP errors (a malformed request, an unknown endpoint, a body over the limit, a failure of the service
+itself) have the `type` `about:blank` and the HTTP status text as `title`. The others:
+
+#### error-rejected
+
+`422`: ERiC turned the input down; `code` and `detail` are its return code and text.
+
+#### error-no-data
+
+`404`: ERiC has no data for the tax office or the data type's selection lists asked for.
+
+#### error-testmerker-missing
+
+`400`: the data set to send has no Testmerker, but `send.live` is not set; set it to file a real return.
+
+#### error-testmerker-present
+
+`400`: `send.live` is set, but the data set still has a Testmerker.
 
 eric-rest has no authentication of its own. Anyone who reaches it can send data sets under the operator's
 manufacturer ID, so it must only be reachable by the applications that use it: on an internal network, or behind

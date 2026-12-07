@@ -149,11 +149,37 @@ type Decrypted struct {
 	Data []byte `json:"data"`
 }
 
-// Error defines model for Error.
+// Error An RFC 9457 problem; see the description at the top.
 type Error struct {
-	// Code ERiC's return code, when ERiC rejected the input.
-	Code  *int32 `json:"code,omitempty"`
+	// Code ERiC's return code, when ERiC returned one.
+	Code *int32 `json:"code,omitempty"`
+
+	// Detail What went wrong with this request.
+	Detail string `json:"detail"`
+
+	// Error The same text as `detail`. Use `detail`; `error` is removed in 2.0.
+	// Deprecated: Use detail; error is removed in 2.0.
 	Error string `json:"error"`
+
+	// RequestId The request's `X-Request-ID`.
+	RequestId string `json:"requestId"`
+
+	// Status The HTTP status code.
+	//
+	// Example: 422
+	Status int `json:"status"`
+
+	// Title A short summary of the type, the same for every answer of the type.
+	//
+	// Example: ERiC rejected the input
+	Title string `json:"title"`
+
+	// Type `about:blank` for plain HTTP errors, otherwise one of the service's error types, e.g.
+	// `https://github.com/siemendev/eric-rest#error-rejected`.
+	//
+	//
+	// Example: https://github.com/siemendev/eric-rest#error-rejected
+	Type string `json:"type"`
 }
 
 // Library defines model for Library.
@@ -314,16 +340,16 @@ type Version struct {
 	Service string `json:"service"`
 }
 
-// BadRequest defines model for BadRequest.
+// BadRequest An RFC 9457 problem; see the description at the top.
 type BadRequest = Error
 
-// Failed defines model for Failed.
+// Failed An RFC 9457 problem; see the description at the top.
 type Failed = Error
 
-// Rejected defines model for Rejected.
+// Rejected An RFC 9457 problem; see the description at the top.
 type Rejected = Error
 
-// TooLarge defines model for TooLarge.
+// TooLarge An RFC 9457 problem; see the description at the top.
 type TooLarge = Error
 
 // SelectionListsParams defines parameters for SelectionLists.

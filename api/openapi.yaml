@@ -11,7 +11,12 @@ info:
     tax office directory, a data type's selection lists, a certificate's properties and decrypting data fetched
     with ElsterDatenabholung.
 
-    A `422` carries ERiC's return code in `code` and its text in `error`.
+    Every error answer is a JSON object with the fields of RFC 9457 (Problem Details): `type`, `title`, `status`
+    and `detail`, plus `requestId`, the request's `X-Request-ID`. `type` is `about:blank` for plain HTTP errors,
+    with the status text as `title`; the errors specific to this service have their own `type`, listed in the
+    README's Errors section (https://github.com/siemendev/eric-rest#errors). When ERiC returned a code, `code`
+    carries it; a `422` always has one. The content type stays `application/json`. `error` repeats `detail`; it is
+    deprecated and goes away in 2.0.
 paths:
   /healthz:
     get:
@@ -374,14 +379,38 @@ components:
             when requested, sent; do not send it again to get the PDF.
     Error:
       type: object
-      required: [error]
+      description: An RFC 9457 problem; see the description at the top.
+      required: [type, title, status, detail, requestId, error]
       properties:
+        type:
+          type: string
+          description: |
+            `about:blank` for plain HTTP errors, otherwise one of the service's error types, e.g.
+            `https://github.com/siemendev/eric-rest#error-rejected`.
+          example: https://github.com/siemendev/eric-rest#error-rejected
+        title:
+          type: string
+          description: A short summary of the type, the same for every answer of the type.
+          example: ERiC rejected the input
+        status:
+          type: integer
+          description: The HTTP status code.
+          example: 422
+        detail:
+          type: string
+          description: What went wrong with this request.
+        requestId:
+          type: string
+          description: The request's `X-Request-ID`.
         error:
           type: string
+          deprecated: true
+          x-deprecated-reason: Use detail; error is removed in 2.0.
+          description: The same text as `detail`. Use `detail`; `error` is removed in 2.0.
         code:
           type: integer
           format: int32
-          description: ERiC's return code, when ERiC rejected the input.
+          description: ERiC's return code, when ERiC returned one.
     Version:
       type: object
       required: [service, libraries]

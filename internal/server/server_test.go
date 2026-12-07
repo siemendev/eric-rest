@@ -79,6 +79,9 @@ func (f *fakeERiC) Process(ctx context.Context, req eric.Request, cert *eric.Cer
 		return eric.Result{}, err
 	}
 	f.got, f.cert = &req, cert
+	if f.err != nil {
+		return eric.Result{}, f.err
+	}
 	if f.pdf != nil && req.PDFPath != "" {
 		if err := os.WriteFile(req.PDFPath, f.pdf, 0o600); err != nil {
 			return eric.Result{}, err

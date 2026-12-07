@@ -20,6 +20,7 @@ func call(t *testing.T, f *fakeERiC, method, path, body string) (int, any) {
 	defer srv.Close()
 	req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(requestIDHeader, "req-1")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +100,8 @@ func TestTaxNumber(t *testing.T) {
 
 	f = &fakeERiC{err: &eric.Error{Code: 610001034, Message: "Ungültige Steuernummer."}}
 	status, out = call(t, f, "POST", "/tax-numbers", `{"elster":"9181081508156"}`)
-	expect(t, status, out, 422, `{"error":"Ungültige Steuernummer.","code":610001034}`)
+	expect(t, status, out, 422, `{"type":"https://github.com/siemendev/eric-rest#error-rejected","title":"ERiC rejected the input","status":422,
+		"detail":"Ungültige Steuernummer.","requestId":"req-1","error":"Ungültige Steuernummer.","code":610001034}`)
 
 	for _, body := range []string{`{}`, `{"notice":"181/815/08155"}`, `{"elster":"1","notice":"2","state":"91"}`, `{"elster":"9181081508155","state":"91"}`} {
 		if status, _ := call(t, &fakeERiC{}, "POST", "/tax-numbers", body); status != 400 {
@@ -190,7 +192,8 @@ func TestCertificate(t *testing.T) {
 
 	f = &fakeERiC{err: &eric.Error{Code: 610201106, Message: "falsche PIN"}}
 	status, out = call(t, f, "POST", "/certificate", `{"certificate":"cGZ4","pin":"000000"}`)
-	expect(t, status, out, 422, `{"error":"falsche PIN","code":610201106}`)
+	expect(t, status, out, 422, `{"type":"https://github.com/siemendev/eric-rest#error-rejected","title":"ERiC rejected the input","status":422,
+		"detail":"falsche PIN","requestId":"req-1","error":"falsche PIN","code":610201106}`)
 
 	if status, _ := call(t, &fakeERiC{}, "POST", "/certificate", `{"certificate":"","pin":"1"}`); status != 400 {
 		t.Fatalf("no certificate: %d", status)

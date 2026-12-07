@@ -64,10 +64,7 @@ func (s *Server) Handler() http.Handler {
 			}
 			writeError(w, http.StatusBadRequest, decodeError(err))
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			s.log(r.Context()).Error("response", "err", err)
-			writeError(w, http.StatusInternalServerError, "internal error")
-		},
+		ResponseErrorHandlerFunc: s.responseError,
 	})
 	mux := http.NewServeMux()
 	api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
@@ -85,6 +82,11 @@ func (s *Server) Handler() http.Handler {
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
 	}))
+}
+
+func (s *Server) responseError(w http.ResponseWriter, r *http.Request, err error) {
+	s.log(r.Context()).Error("response", "err", err)
+	writeError(w, http.StatusInternalServerError, "internal error")
 }
 
 func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthResponseObject, error) {
@@ -115,27 +117,27 @@ func specWithVersion(spec []byte, version string) []byte {
 func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) (api.ProcessResponseObject, error) {
 	req := request.Body
 	if req == nil || req.DataTypeVersion == "" || req.Xml == "" {
-		return api.Process400JSONResponse{Error: "dataTypeVersion and xml are required"}, nil
+		return badRequest("dataTypeVersion and xml are required"), nil
 	}
 
 	data, err := withManufacturer(req.Xml, s.ManufacturerID)
 	if err != nil {
-		return api.Process400JSONResponse{Error: err.Error()}, nil
+		return badRequest(err.Error()), nil
 	}
 
 	ereq := eric.Request{XML: data, DataTypeVersion: req.DataTypeVersion}
 	var cert *eric.Certificate
 	if send := req.Send; send != nil {
 		if len(send.Certificate) == 0 {
-			return api.Process400JSONResponse{Error: "send.certificate is required"}, nil
+			return badRequest("send.certificate is required"), nil
 		}
 		live := send.Live != nil && *send.Live
 		hasMarker := testMarker(data) != ""
 		if !live && !hasMarker {
-			return api.Process400JSONResponse{Error: "the data set has no Testmerker; set send.live to file a real return"}, nil
+			return problem{status: http.StatusBadRequest, typ: errNoTestmerker, detail: "the data set has no Testmerker; set send.live to file a real return"}, nil
 		}
 		if live && hasMarker {
-			return api.Process400JSONResponse{Error: "send.live is set but the data set has a Testmerker"}, nil
+			return problem{status: http.StatusBadRequest, typ: errLiveTestmerker, detail: "send.live is set but the data set has a Testmerker"}, nil
 		}
 		ereq.Send = true
 		cert = &eric.Certificate{PKCS12: send.Certificate, PIN: send.Pin}
@@ -144,7 +146,7 @@ func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) 
 	if req.Pdf != nil && *req.Pdf {
 		dir, err := os.MkdirTemp(s.TmpDir, "print-")
 		if err != nil {
-			return api.Process500JSONResponse{Error: err.Error()}, nil
+			return failed(err), nil
 		}
 		defer os.RemoveAll(dir)
 		ereq.PDFPath = filepath.Join(dir, "return.pdf")
@@ -152,11 +154,11 @@ func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) 
 
 	res, err := s.ERiC.Process(ctx, ereq, cert)
 	if ended(err) {
-		return cancelled{}, nil
+		return cancelled, nil
 	}
 	if err != nil {
 		s.log(ctx).Error("eric", "err", err)
-		return api.Process500JSONResponse{Error: err.Error()}, nil
+		return failed(err), nil
 	}
 	out := api.Process200JSONResponse{Ok: res.Code == 0, Code: res.Code}
 	out.Message = nonEmpty(res.Message)
