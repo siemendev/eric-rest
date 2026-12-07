@@ -20,13 +20,14 @@ release.
 
 ## Verification
 
-- [ ] <https://siemendev.github.io/eric-rest/de/> loads in German, with its fonts and styles; the `EN · DE` switch in
+- [x] <https://siemendev.github.io/eric-rest/de/> loads in German, with its fonts and styles; the `EN · DE` switch in
       the header leads to <https://siemendev.github.io/eric-rest/> and back. A page without styles means
       `style.css` is missing from the Pages artifact: look at the last `pages` run.
-      Open 2026-12-07: `/de/` answers 404. The `pages` workflow deploys only from the default branch, which is still
-      `1.x`, so `main`'s site was never published. Needs the default branch moved to `2.x` (a repository setting),
-      then a `pages` run on `2.x`.
-- [ ] The English page looks as before, with the `EN · DE` switch added at the right of the header.
+      Verified 2026-12-07 after the default branch moved to `2.x` and a `pages` run on it: German page with fonts
+      and styles, `EN` leads to the English page. Before that `/de/` answered 404, as the site deploys only from the
+      default branch, which was `1.x`.
+- [x] The English page looks as before, with the `EN · DE` switch added at the right of the header.
+      Verified: same layout, `EN · DE` at the right of the header.
 - [x] `README.md` on GitHub links to `README.de.md` and back.
       Verified 2026-12-07 on `main`: both links present.
 

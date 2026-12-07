@@ -1,5 +1,6 @@
 ---
-status: open
+status: closed
+closed: 2026-12-07
 announced: n/a
 release: 2.0.0
 cut: b330b76ae83839f1f32ca70e92b09565342229f0
@@ -14,5 +15,5 @@ another; `:1` stays on 1.6.0. Image and chart attestations verified, chart `appV
 from the tag; the ruleset for `*.x` covers it.
 
 Verified against the published image: everything in `remove-1x-deprecations`, and the e2e suite (without the
-ELSTER send). Open, needs the user: make `2.x` the default branch (repository setting); until then the project
-page is published from `1.x` and the German page (`german-docs`) is not online.
+ELSTER send). The user made `2.x` the default branch; a `pages` run on `2.x` then published the
+site, and the German and English pages were checked in the browser. Nothing open.
