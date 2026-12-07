@@ -164,6 +164,16 @@ func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) 
 	out.Message = nonEmpty(res.Message)
 	out.Result = nonEmpty(res.Result)
 	out.ServerResponse = nonEmpty(res.ServerResponse)
+	if res.Result != "" {
+		if err := readResult((*api.ProcessResult)(&out), res.Result); err != nil {
+			s.log(ctx).Warn("result unreadable", "err", err)
+		}
+	}
+	if res.ServerResponse != "" {
+		if err := readServerResponse((*api.ProcessResult)(&out), res.ServerResponse); err != nil {
+			s.log(ctx).Warn("server response unreadable", "err", err)
+		}
+	}
 	if ereq.PDFPath != "" {
 		pdf, err := os.ReadFile(ereq.PDFPath)
 		switch {

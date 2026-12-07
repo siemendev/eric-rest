@@ -91,10 +91,12 @@ curl -s localhost:8080/process -H 'Content-Type: application/json' -d @- <<EOF
 EOF
 ```
 
-The answer carries ERiC's return code (`ok`, `code`, `message`), its result XML (validation findings, transfer
-ticket), after a send the tax office server's response, and the PDF when asked for. Should ERiC succeed but the PDF
-be unreadable, `pdfError` says so instead; the data set was processed, and sent if asked, all the same. The data
-set formats are documented in the ELSTER developer area.
+The answer carries ERiC's return code (`ok`, `code`, `message`), its result XML (`result`), after a send the tax
+office server's response XML (`serverResponse`), and the PDF when asked for. What clients need most from the XML
+comes as JSON too: the validation errors and hints in `findings`, the Telenummer in `teleNumbers`, and after a send
+the transfer ticket in `ticket` and the server's return codes in `server`. Should ERiC succeed but the PDF be
+unreadable, `pdfError` says so instead; the data set was processed, and sent if asked, all the same. The data set
+formats are documented in the ELSTER developer area.
 
 Around that, ERiC's helpers, answered as JSON:
 

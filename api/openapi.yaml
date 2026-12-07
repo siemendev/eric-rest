@@ -364,10 +364,43 @@ components:
           description: ERiC's text for a non-zero code.
         result:
           type: string
-          description: ERiC's result XML (validation findings, transfer ticket).
+          description: |
+            ERiC's result XML (validation findings, Telenummer). `findings`, `teleNumbers` and `registrationReferences`
+            carry its content as JSON.
         serverResponse:
           type: string
-          description: The tax office server's response XML, after a send.
+          description: |
+            The tax office server's response XML, after a send. `ticket` and `server` carry its content as JSON.
+        findings:
+          type: array
+          description: |
+            ERiC's validation errors and hints, in its order. Absent when there are none. Errors come with code
+            610001002 (`ok` is false), hints alone with 610001003.
+          items:
+            $ref: "#/components/schemas/Finding"
+        teleNumbers:
+          type: array
+          description: |
+            The Telenummer ERiC generated for a sent data set: three characters, printed on the return and quoted in
+            correspondence with the tax office. One per data set; several only in a batch.
+          items:
+            type: string
+            example: NK9
+        registrationReferences:
+          type: array
+          description: |
+            ERiC's Ordnungsbegriff: for a return filed without a tax number (a new registration), the reference the
+            tax office files it under.
+          items:
+            type: string
+        ticket:
+          type: string
+          description: |
+            The transfer ticket of a send, from the server's response. It identifies the delivery, e.g. towards the
+            ELSTER hotline, also when the server rejected it.
+          example: eh18036z6wkeow6h785tf2taqgfgt8pz
+        server:
+          $ref: "#/components/schemas/ServerAnswer"
         pdf:
           type: string
           format: byte
@@ -664,4 +697,105 @@ components:
         bank:
           type: string
         holder:
+          type: string
+    Finding:
+      type: object
+      description: |
+        A validation error or hint from ERiC's plausibility checks. Their meaning is documented with each data type's
+        checks. Which locating fields are present depends on the data type.
+      required: [severity]
+      properties:
+        severity:
+          type: string
+          enum: [error, hint]
+          description: "`error` blocks a send; a `hint` does not."
+        text:
+          type: string
+          example: Beim Ankreuzfeld muss der Wert 'X' angegeben werden.
+        id:
+          type: string
+          description: The error or hint ID of the check (FachlicheFehlerId / FachlicheHinweisId).
+          example: "9995"
+        rule:
+          type: string
+          description: The name of the check that reported it.
+        field:
+          type: string
+          description: |
+            The field it concerns: a field name, or for data types documented with contexts the full context path
+            with indexes, similar to an XPath.
+          example: "100001"
+        form:
+          type: integer
+          description: The sequence number of the form within the data set; 0 when ERiC cannot tell.
+        line:
+          type: string
+          description: The line number on the form, possibly with a letter.
+          example: 4a
+        repetition:
+          type: integer
+          description: For a field the form repeats, the index of the repetition.
+        context:
+          type: array
+          description: |
+            Index fields that identify the context, e.g. `{"name": "Person", "value": "PersonA"}` for the first
+            taxpayer.
+          items:
+            $ref: "#/components/schemas/FindingContext"
+        subArea:
+          type: string
+          description: ERiC's Untersachbereich, e.g. a participant or business number.
+        alias:
+          type: string
+          description: The value of the `alias` attribute the data set gave the field.
+        payloadTicket:
+          type: string
+          description: The NutzdatenTicket of the data set it concerns, to tell the data sets of a batch apart.
+    FindingContext:
+      type: object
+      required: [name, value]
+      properties:
+        name:
+          type: string
+          example: Person
+        value:
+          type: string
+          example: PersonA
+    ServerAnswer:
+      type: object
+      description: |
+        The tax office server's answer to a send. A rejection shows as a non-zero `code` here or in `payloads`, with
+        ERiC returning 610101210 (transfer header) or 610101292 (a data set's header).
+      properties:
+        code:
+          type: string
+          description: The server's return code for the delivery, "0" when it was accepted.
+          example: "0"
+        text:
+          type: string
+          example: Daten wurden erfolgreich angenommen.
+        received:
+          type: string
+          description: When the server received the delivery, as the server gives it (`YYYYMMDDhhmmss`).
+          example: "20260629182959"
+        info:
+          type: array
+          description: Notes ELSTER passes on to the user, e.g. that the certificate expires soon.
+          items:
+            type: string
+        payloads:
+          type: array
+          description: The server's return code for each data set that has one.
+          items:
+            $ref: "#/components/schemas/PayloadAnswer"
+    PayloadAnswer:
+      type: object
+      properties:
+        payloadTicket:
+          type: string
+          description: The data set's NutzdatenTicket.
+        code:
+          type: string
+          description: The server's return code for the data set, "0" when it was accepted.
+        text:
           type: string

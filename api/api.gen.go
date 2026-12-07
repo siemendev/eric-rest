@@ -50,6 +50,24 @@ func (e CheckRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for FindingSeverity.
+const (
+	FindingSeverityError FindingSeverity = "error"
+	FindingSeverityHint  FindingSeverity = "hint"
+)
+
+// Valid indicates whether the value is a known member of the FindingSeverity enum.
+func (e FindingSeverity) Valid() bool {
+	switch e {
+	case FindingSeverityError:
+		return true
+	case FindingSeverityHint:
+		return true
+	default:
+		return false
+	}
+}
+
 // BankAccount defines model for BankAccount.
 type BankAccount struct {
 	Bank   *string `json:"bank,omitempty"`
@@ -182,6 +200,67 @@ type Error struct {
 	Type string `json:"type"`
 }
 
+// Finding A validation error or hint from ERiC's plausibility checks. Their meaning is documented with each data type's
+// checks. Which locating fields are present depends on the data type.
+type Finding struct {
+	// Alias The value of the `alias` attribute the data set gave the field.
+	Alias *string `json:"alias,omitempty"`
+
+	// Context Index fields that identify the context, e.g. `{"name": "Person", "value": "PersonA"}` for the first
+	// taxpayer.
+	Context *[]FindingContext `json:"context,omitempty"`
+
+	// Field The field it concerns: a field name, or for data types documented with contexts the full context path
+	// with indexes, similar to an XPath.
+	//
+	//
+	// Example: 100001
+	Field *string `json:"field,omitempty"`
+
+	// Form The sequence number of the form within the data set; 0 when ERiC cannot tell.
+	Form *int `json:"form,omitempty"`
+
+	// Id The error or hint ID of the check (FachlicheFehlerId / FachlicheHinweisId).
+	//
+	// Example: 9995
+	Id *string `json:"id,omitempty"`
+
+	// Line The line number on the form, possibly with a letter.
+	//
+	// Example: 4a
+	Line *string `json:"line,omitempty"`
+
+	// PayloadTicket The NutzdatenTicket of the data set it concerns, to tell the data sets of a batch apart.
+	PayloadTicket *string `json:"payloadTicket,omitempty"`
+
+	// Repetition For a field the form repeats, the index of the repetition.
+	Repetition *int `json:"repetition,omitempty"`
+
+	// Rule The name of the check that reported it.
+	Rule *string `json:"rule,omitempty"`
+
+	// Severity `error` blocks a send; a `hint` does not.
+	Severity FindingSeverity `json:"severity"`
+
+	// SubArea ERiC's Untersachbereich, e.g. a participant or business number.
+	SubArea *string `json:"subArea,omitempty"`
+
+	// Text Example: Beim Ankreuzfeld muss der Wert 'X' angegeben werden.
+	Text *string `json:"text,omitempty"`
+}
+
+// FindingSeverity `error` blocks a send; a `hint` does not.
+type FindingSeverity string
+
+// FindingContext defines model for FindingContext.
+type FindingContext struct {
+	// Name Example: Person
+	Name string `json:"name"`
+
+	// Value Example: PersonA
+	Value string `json:"value"`
+}
+
 // Library defines model for Library.
 type Library struct {
 	// FileVersion Example: 2026.45.2.4
@@ -192,6 +271,16 @@ type Library struct {
 
 	// ProductVersion Example: 45.2.4.0
 	ProductVersion string `json:"productVersion"`
+}
+
+// PayloadAnswer defines model for PayloadAnswer.
+type PayloadAnswer struct {
+	// Code The server's return code for the data set, "0" when it was accepted.
+	Code *string `json:"code,omitempty"`
+
+	// PayloadTicket The data set's NutzdatenTicket.
+	PayloadTicket *string `json:"payloadTicket,omitempty"`
+	Text          *string `json:"text,omitempty"`
 }
 
 // ProcessRequest defines model for ProcessRequest.
@@ -217,6 +306,10 @@ type ProcessResult struct {
 	// Code ERiC's return code, 0 on success.
 	Code int32 `json:"code"`
 
+	// Findings ERiC's validation errors and hints, in its order. Absent when there are none. Errors come with code
+	// 610001002 (`ok` is false), hints alone with 610001003.
+	Findings *[]Finding `json:"findings,omitempty"`
+
 	// Message ERiC's text for a non-zero code.
 	Message *string `json:"message,omitempty"`
 	Ok      bool    `json:"ok"`
@@ -228,11 +321,31 @@ type ProcessResult struct {
 	// when requested, sent; do not send it again to get the PDF.
 	PdfError *string `json:"pdfError,omitempty"`
 
-	// Result ERiC's result XML (validation findings, transfer ticket).
+	// RegistrationReferences ERiC's Ordnungsbegriff: for a return filed without a tax number (a new registration), the reference the
+	// tax office files it under.
+	RegistrationReferences *[]string `json:"registrationReferences,omitempty"`
+
+	// Result ERiC's result XML (validation findings, Telenummer). `findings`, `teleNumbers` and `registrationReferences`
+	// carry its content as JSON.
 	Result *string `json:"result,omitempty"`
 
-	// ServerResponse The tax office server's response XML, after a send.
+	// Server The tax office server's answer to a send. A rejection shows as a non-zero `code` here or in `payloads`, with
+	// ERiC returning 610101210 (transfer header) or 610101292 (a data set's header).
+	Server *ServerAnswer `json:"server,omitempty"`
+
+	// ServerResponse The tax office server's response XML, after a send. `ticket` and `server` carry its content as JSON.
 	ServerResponse *string `json:"serverResponse,omitempty"`
+
+	// TeleNumbers The Telenummer ERiC generated for a sent data set: three characters, printed on the return and quoted in
+	// correspondence with the tax office. One per data set; several only in a batch.
+	TeleNumbers *[]string `json:"teleNumbers,omitempty"`
+
+	// Ticket The transfer ticket of a send, from the server's response. It identifies the delivery, e.g. towards the
+	// ELSTER hotline, also when the server rejected it.
+	//
+	//
+	// Example: eh18036z6wkeow6h785tf2taqgfgt8pz
+	Ticket *string `json:"ticket,omitempty"`
 }
 
 // SelectionList defines model for SelectionList.
@@ -252,6 +365,29 @@ type Send struct {
 
 	// Pin The certificate's PIN.
 	Pin string `json:"pin"`
+}
+
+// ServerAnswer The tax office server's answer to a send. A rejection shows as a non-zero `code` here or in `payloads`, with
+// ERiC returning 610101210 (transfer header) or 610101292 (a data set's header).
+type ServerAnswer struct {
+	// Code The server's return code for the delivery, "0" when it was accepted.
+	//
+	// Example: 0
+	Code *string `json:"code,omitempty"`
+
+	// Info Notes ELSTER passes on to the user, e.g. that the certificate expires soon.
+	Info *[]string `json:"info,omitempty"`
+
+	// Payloads The server's return code for each data set that has one.
+	Payloads *[]PayloadAnswer `json:"payloads,omitempty"`
+
+	// Received When the server received the delivery, as the server gives it (`YYYYMMDDhhmmss`).
+	//
+	// Example: 20260629182959
+	Received *string `json:"received,omitempty"`
+
+	// Text Example: Daten wurden erfolgreich angenommen.
+	Text *string `json:"text,omitempty"`
 }
 
 // TaxNumber defines model for TaxNumber.
