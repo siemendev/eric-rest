@@ -93,9 +93,6 @@ Jede Option ist ein Flag oder eine Umgebungsvariable; das Flag gewinnt.
 | `--tls-key`           | `ERIC_TLS_KEY`           | nicht gesetzt; sein privater PEM-Schlüssel  |
 | `--tls-client-ca`     | `ERIC_TLS_CLIENT_CA`     | nicht gesetzt; PEM-Bündel der Client-CAs    |
 
-`ERIC_REST_LISTEN`, der alte Name von `ERIC_LISTEN`, funktioniert weiter, ist aber veraltet: eric-rest warnt beim
-Start, und der Name fällt mit 2.0 weg. Sind beide gesetzt, gewinnt `ERIC_LISTEN`.
-
 `--max-body` ist der größte Anfrage-Body, den eric-rest annimmt, in Bytes oder mit `KB`, `MB` oder `GB`
 (Zweierpotenzen); ein größerer wird mit `413` beantwortet. Das XML reist JSON-escaped und das Zertifikat
 base64-kodiert, ein Body ist also deutlich größer als der Datensatz; für sehr große E-Bilanz- oder KSt-Datensätze

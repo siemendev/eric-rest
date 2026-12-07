@@ -90,9 +90,6 @@ Every option is a flag or an environment variable; the flag wins.
 | `--tls-key`           | `ERIC_TLS_KEY`           | unset; its PEM private key           |
 | `--tls-client-ca`     | `ERIC_TLS_CLIENT_CA`     | unset; PEM bundle of client CAs      |
 
-`ERIC_REST_LISTEN`, the old name of `ERIC_LISTEN`, still works but is deprecated: eric-rest logs a warning at
-start-up, and the name goes away in 2.0. When both are set, `ERIC_LISTEN` wins.
-
 `--max-body` is the largest request body eric-rest accepts, in bytes or with `KB`, `MB` or `GB` (powers of 1024);
 a larger one is answered with `413`. The XML travels JSON-escaped and the certificate base64-encoded, so a body is
 noticeably larger than the data set; raise the limit for very large E-Bilanz or KSt data sets.
