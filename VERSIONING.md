@@ -16,9 +16,11 @@ Compatible means a client, a configuration or a deployment that works today work
 | Log record fields (`level`, `msg`, `logger`, …)                                                                         | The Go packages; everything is `internal`, the module is not a library                       |
 | Image and tarball names, tags and layout, the binary's name, the port, the user the image runs as                       | Which tax years `-slim` keeps; it moves on by documented design (`ERIC_FROM_YEAR`)            |
 | Which forms a package carries                                                                                           | Behaviour that contradicted the documentation; fixing it is a bug fix                        |
+| The Helm chart's name and location, its values, their defaults and what they do, the names and selector labels of what it creates | Other details of the rendered manifests, such as labels, annotations and probe timings; the examples in `deploy/` |
 
 Allowed in a minor release: new endpoints, new optional request fields and parameters, new response fields, new
-values in a response's enumeration, new options whose default keeps today's behaviour, new packages and variants.
+values in a response's enumeration, new options whose default keeps today's behaviour, new packages and variants,
+new chart values whose default keeps today's behaviour.
 Clients have to ignore response fields and values they don't know.
 
 Breaking, so only in a major release: removing or renaming an endpoint, field, option, package or image tag;

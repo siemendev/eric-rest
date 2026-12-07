@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "eric-rest.fullname" . }}-test
+  labels:
+    app.kubernetes.io/name: {{ include "eric-rest.name" . }}-test
+    app.kubernetes.io/instance: {{ .Release.Name }}
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 100
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: healthz
+      image: {{ .Values.tests.image }}
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      args:
+        - -fsSk
+        - --retry
+        - "10"
+        - --retry-all-errors
+        - -o
+        - /dev/null
+        - {{ include "eric-rest.scheme" . }}://{{ include "eric-rest.fullname" . }}:{{ .Values.service.port }}/healthz

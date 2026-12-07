@@ -49,3 +49,23 @@ jobs:
           docker run -d --name eric-rest -p 8080:8080 -e ERIC_MANUFACTURER_ID=74931 eric-rest:ci
           for i in $(seq 30); do curl -fsS -o /dev/null localhost:8080/healthz && exit 0; sleep 1; done
           docker logs eric-rest; exit 1
+
+  chart:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: helm lint deploy/helm/eric-rest --strict --set manufacturerId=74931
+      - run: kind create cluster --wait 120s
+      - name: The chart installs and answers
+        run: |
+          helm install eric-rest deploy/helm/eric-rest --set manufacturerId=74931 --set image.tag=1-small-business-slim \
+            --wait --timeout 5m
+          helm test eric-rest
+      - name: The Kustomize base installs
+        run: |
+          kubectl create namespace plain
+          kubectl -n plain create secret generic eric-rest-tokens --from-literal tokens="$(openssl rand -hex 32)"
+          kubectl -n plain apply -k deploy/kubernetes
+          kubectl -n plain rollout status deploy/eric-rest --timeout 5m
+      - if: failure()
+        run: kubectl get events -A --sort-by=.lastTimestamp | tail -50; for ns in default plain; do kubectl -n $ns logs -l app.kubernetes.io/name=eric-rest --tail 50; done
