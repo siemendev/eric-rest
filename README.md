@@ -150,7 +150,9 @@ enough for current returns and VAT pre-returns; take the full variant to file or
 
 Images are tagged `<version>-<variant>`, `<major>.<minor>-<variant>`, `<major>-<variant>` and `<variant>`, where
 the variant is a package with or without `-slim`. The plain version tags and `latest` are `small-business`;
-`<version>-slim` and `slim` are `small-business-slim`. `GET /version` names the variant. To build your own:
+`<version>-slim` and `slim` are `small-business-slim`. `<variant>`, `latest` and `slim` follow the newest major
+version; pin `<major>-<variant>` to get every compatible update and nothing that breaks. `GET /version` names the
+variant. To build your own:
 
 ```bash
 docker buildx build --build-arg ERIC_PACKAGE=company --build-arg ERIC_SLIM=true -t eric-rest .
@@ -167,6 +169,12 @@ The tax administration raises the minimum ERiC version every spring; older versi
 for the coming year arrive with the autumn release. To move to a new ERiC, set `ERIC_VERSION`, `ERIC_RELEASE` and
 `ERIC_SHA256` at the top of the [`Dockerfile`](Dockerfile) and cut a release. Once a tax year's returns are
 done, move `ERIC_FROM_YEAR`, the first year the `-slim` variants keep, on by one.
+
+## Versions
+
+eric-rest follows semantic versioning and stays backwards compatible within a major version; what that covers is
+in [VERSIONING.md](VERSIONING.md). Each major version comes with an `UPGRADING-X.0.md` that says what to change.
+Maintained: `1.x`.
 
 ## Development
 
