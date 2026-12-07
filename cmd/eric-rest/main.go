@@ -10,6 +10,15 @@
 //	--log-level        ERIC_LOG_LEVEL        lowest level of ERiC's log: trace, debug, info, warn or error (info)
 //	--log-dir          ERIC_LOG_DIR          write ERiC's log to eric.log in this directory instead (unset)
 //	--max-body         ERIC_MAX_BODY         largest request body, in bytes or with KB, MB or GB (32MB)
+//	--api-tokens       ERIC_API_TOKENS       comma-separated bearer tokens, at least 16 characters each (unset)
+//	--api-tokens-file  ERIC_API_TOKENS_FILE  file with one bearer token per line (unset)
+//	--tls-cert         ERIC_TLS_CERT         PEM certificate (chain) to serve HTTPS with (unset)
+//	--tls-key          ERIC_TLS_KEY          its PEM private key (unset)
+//	--tls-client-ca    ERIC_TLS_CLIENT_CA    PEM bundle of the CAs client certificates must come from (unset)
+//
+// With tokens, every request except GET /healthz needs one as Authorization: Bearer; with a client CA, a client
+// certificate it signed. Both together need both. The TLS certificate is read again when its files change. Without
+// tokens and client CA anyone who reaches the service can use it, and it warns about that at start-up.
 package main
 
 import (
@@ -79,6 +88,11 @@ func main() {
 	logLevel := fs.String("log-level", env("ERIC_LOG_LEVEL", "info"), "lowest level of ERiC's log (trace, debug, info, warn, error), env ERIC_LOG_LEVEL")
 	logDir := fs.String("log-dir", env("ERIC_LOG_DIR", ""), "write ERiC's log to eric.log in this directory instead of the service log, env ERIC_LOG_DIR")
 	maxBody := fs.String("max-body", env("ERIC_MAX_BODY", server.FormatSize(server.DefaultMaxBody)), "largest request body, in bytes or with KB, MB or GB, env ERIC_MAX_BODY")
+	apiTokens := fs.String("api-tokens", env("ERIC_API_TOKENS", ""), "comma-separated bearer tokens, env ERIC_API_TOKENS")
+	apiTokensFile := fs.String("api-tokens-file", env("ERIC_API_TOKENS_FILE", ""), "file with one bearer token per line, env ERIC_API_TOKENS_FILE")
+	tlsCert := fs.String("tls-cert", env("ERIC_TLS_CERT", ""), "PEM certificate to serve HTTPS with, env ERIC_TLS_CERT")
+	tlsKey := fs.String("tls-key", env("ERIC_TLS_KEY", ""), "PEM private key of --tls-cert, env ERIC_TLS_KEY")
+	tlsClientCA := fs.String("tls-client-ca", env("ERIC_TLS_CLIENT_CA", ""), "PEM bundle of the CAs client certificates must come from, env ERIC_TLS_CLIENT_CA")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	_ = fs.Parse(os.Args[1:])
 
@@ -102,6 +116,20 @@ func main() {
 		log.Error("max body", "err", err)
 		os.Exit(2)
 	}
+	tokens, err := server.LoadTokens(*apiTokens, *apiTokensFile)
+	if err != nil {
+		log.Error("API tokens", "err", err)
+		os.Exit(2)
+	}
+	tlsConfig, err := server.TLSConfig(*tlsCert, *tlsKey, *tlsClientCA, log)
+	if err != nil {
+		log.Error("TLS", "err", err)
+		os.Exit(2)
+	}
+	clientCerts := *tlsClientCA != ""
+	if len(tokens) == 0 && !clientCerts {
+		log.Warn("no authentication: anyone who reaches the service can send data sets under your manufacturer ID; set --api-tokens or --tls-client-ca, or keep it on a network only its callers reach")
+	}
 	if *logDir != "" {
 		if err := os.MkdirAll(*logDir, 0o700); err != nil {
 			log.Error("log dir", "err", err)
@@ -118,14 +146,17 @@ func main() {
 	srv := &http.Server{
 		Addr: *listen,
 		Handler: (&server.Server{
-			ERiC:           lib,
-			ManufacturerID: *id,
-			ServiceVersion: version,
-			Package:        ericPackage(*libDir),
-			TmpDir:         os.TempDir(),
-			Log:            log,
-			MaxBody:        bodyLimit,
+			ERiC:              lib,
+			ManufacturerID:    *id,
+			ServiceVersion:    version,
+			Package:           ericPackage(*libDir),
+			TmpDir:            os.TempDir(),
+			Log:               log,
+			MaxBody:           bodyLimit,
+			Tokens:            tokens,
+			RequireClientCert: clientCerts,
 		}).Handler(),
+		TLSConfig:         tlsConfig,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
@@ -139,8 +170,12 @@ func main() {
 		close(done)
 	}()
 
-	log.Info("listening", "addr", *listen, "version", version)
-	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	log.Info("listening", "addr", *listen, "version", version, "tls", tlsConfig != nil, "tokens", len(tokens), "clientCerts", clientCerts)
+	serve := srv.ListenAndServe
+	if tlsConfig != nil {
+		serve = func() error { return srv.ListenAndServeTLS("", "") }
+	}
+	if err := serve(); !errors.Is(err, http.ErrServerClosed) {
 		lib.Close()
 		log.Error("serve", "err", err)
 		os.Exit(1)

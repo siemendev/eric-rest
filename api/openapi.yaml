@@ -12,10 +12,18 @@ info:
     with ElsterDatenabholung.
 
     A `422` carries ERiC's return code in `code` and its text in `error`.
+
+    Authentication is optional and off unless the operator turns it on. With API tokens configured, every request
+    except `GET /healthz` needs `Authorization: Bearer <token>`; with a client CA configured, it needs a TLS client
+    certificate signed by that CA. Either missing or wrong is answered with `401`.
+security:
+  - {}
+  - bearerAuth: []
 paths:
   /healthz:
     get:
       operationId: health
+      security: []
       responses:
         "204":
           description: ERiC is loaded.
@@ -29,6 +37,8 @@ paths:
             application/yaml:
               schema:
                 type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /process:
     post:
       operationId: process
@@ -52,6 +62,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "413":
           $ref: "#/components/responses/TooLarge"
         "500":
@@ -71,6 +83,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Version"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/Failed"
   /check:
@@ -92,6 +106,8 @@ paths:
                 $ref: "#/components/schemas/CheckResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "413":
           $ref: "#/components/responses/TooLarge"
         "500":
@@ -115,6 +131,8 @@ paths:
                 $ref: "#/components/schemas/TaxNumber"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "413":
           $ref: "#/components/responses/TooLarge"
         "422":
@@ -134,6 +152,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TaxOfficeEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "500":
           $ref: "#/components/responses/Failed"
   /tax-offices:
@@ -163,6 +183,8 @@ paths:
                   $ref: "#/components/schemas/TaxOfficeEntry"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "422":
           $ref: "#/components/responses/Rejected"
         "500":
@@ -186,6 +208,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TaxOffice"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           description: ERiC has no data for this number; test tax offices never have any.
           content:
@@ -221,6 +245,8 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/SelectionList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           description: The data type version (or field) has no selection lists, or its plugin is not installed.
           content:
@@ -251,6 +277,8 @@ paths:
                 $ref: "#/components/schemas/Certificate"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "413":
           $ref: "#/components/responses/TooLarge"
         "422":
@@ -276,6 +304,8 @@ paths:
                 $ref: "#/components/schemas/Decrypted"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "413":
           $ref: "#/components/responses/TooLarge"
         "422":
@@ -283,6 +313,11 @@ paths:
         "500":
           $ref: "#/components/responses/Failed"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: One of the API tokens the operator configured (`--api-tokens`, `--api-tokens-file`).
   responses:
     BadRequest:
       description: The request is incomplete or contradicts itself.
@@ -298,6 +333,18 @@ components:
             $ref: "#/components/schemas/Error"
     Rejected:
       description: ERiC rejected the input.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Unauthorized:
+      description: |
+        The service requires authentication and the request has no valid bearer token or TLS client certificate.
+      headers:
+        WWW-Authenticate:
+          description: "`Bearer` challenge, sent when API tokens are configured."
+          schema:
+            type: string
       content:
         application/json:
           schema:

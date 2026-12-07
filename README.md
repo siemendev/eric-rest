@@ -59,6 +59,11 @@ Every option is a flag or an environment variable; the flag wins.
 | `--log-level`       | `ERIC_LOG_LEVEL`       | `info`                               |
 | `--log-dir`         | `ERIC_LOG_DIR`         | unset                                |
 | `--max-body`        | `ERIC_MAX_BODY`        | `32MB`                               |
+| `--api-tokens`      | `ERIC_API_TOKENS`      | unset; comma-separated bearer tokens |
+| `--api-tokens-file` | `ERIC_API_TOKENS_FILE` | unset; one bearer token per line     |
+| `--tls-cert`        | `ERIC_TLS_CERT`        | unset; PEM certificate for HTTPS     |
+| `--tls-key`         | `ERIC_TLS_KEY`         | unset; its PEM private key           |
+| `--tls-client-ca`   | `ERIC_TLS_CLIENT_CA`   | unset; PEM bundle of client CAs      |
 
 `--max-body` is the largest request body eric-rest accepts, in bytes or with `KB`, `MB` or `GB` (powers of 1024);
 a larger one is answered with `413`. The XML travels JSON-escaped and the certificate base64-encoded, so a body is
@@ -72,6 +77,34 @@ instead, and no ERiC records reach stdout.
 
 Every request gets one `request` record with its method, path, query, status, size and duration; `/healthz`
 logs at debug level, so probes stay out of the log. Request and response bodies and headers are never logged.
+
+### Securing it
+
+Out of the box eric-rest has no authentication: anyone who reaches it can send data sets under the operator's
+manufacturer ID, and it logs a warning saying so at start-up. Keep it on a network only its callers reach, or
+turn on one or both of the following. Either way, everything except `GET /healthz` is then protected, and a
+request without valid credentials gets a `401`.
+
+**API tokens.** With `ERIC_API_TOKENS` (comma-separated) or `ERIC_API_TOKENS_FILE` (one per line, for a mounted
+secret) set, every request needs `Authorization: Bearer <token>`. Several tokens are accepted at once, so a token
+can be rotated without downtime: add the new one, move the callers over, drop the old one. Tokens need at least 16
+visible ASCII characters without spaces; generate them with `openssl rand -hex 32`. eric-rest refuses to start
+with an empty or shorter one. Prefer the environment or the file over the flag, which shows up in process lists.
+Tokens travel in clear text over plain HTTP, so use them with TLS or behind a proxy that terminates it.
+
+```bash
+curl -s localhost:8080/version -H "Authorization: Bearer $TOKEN"
+```
+
+**TLS.** With `ERIC_TLS_CERT` and `ERIC_TLS_KEY` (PEM files; the certificate may carry its chain) eric-rest speaks
+HTTPS only, TLS 1.2 or newer. It reads the files again when they change, so renewing the certificate needs no
+restart; replace the key along with the certificate, as a mismatched pair is ignored until both match.
+
+**Client certificates (mutual TLS).** With `ERIC_TLS_CLIENT_CA`, a PEM bundle, every request needs a client
+certificate signed by one of its CAs; it requires `ERIC_TLS_CERT` and `ERIC_TLS_KEY`. A certificate from another
+CA fails the handshake. A connection without any certificate still completes it, but gets only `GET /healthz`, so
+health probes need no certificate of their own; everything else answers `401`. Together with tokens, a request
+needs both.
 
 ## API
 
@@ -127,9 +160,8 @@ for ELSTER's servers and holds up every request behind it; to handle more at onc
 whose client gives up while it waits never reaches ERiC, so a send whose caller is gone does not go out; the
 access log shows it with status `499`. A call ERiC has already started runs to the end.
 
-eric-rest has no authentication of its own. Anyone who reaches it can send data sets under the operator's
-manufacturer ID, so it must only be reachable by the applications that use it: on an internal network, or behind
-a proxy that authenticates.
+Without [API tokens or client certificates](#securing-it), anyone who reaches eric-rest can send data sets under
+the operator's manufacturer ID.
 
 ## Packages
 
