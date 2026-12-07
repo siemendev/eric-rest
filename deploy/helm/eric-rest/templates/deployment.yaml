@@ -1,0 +1,158 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "eric-rest.fullname" . }}
+  labels:
+    {{- include "eric-rest.labels" . | nindent 4 }}
+spec:
+  {{- if not .Values.autoscaling.enabled }}
+  replicas: {{ .Values.replicaCount }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "eric-rest.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        {{- if and .Values.auth.tokens (not .Values.auth.existingSecret) }}
+        checksum/tokens: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      labels:
+        {{- include "eric-rest.labels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "eric-rest.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.priorityClassName }}
+      priorityClassName: {{ . }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      containers:
+        - name: eric-rest
+          image: {{ include "eric-rest.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: ERIC_MANUFACTURER_ID
+              value: {{ include "eric-rest.manufacturerId" . | quote }}
+            - name: ERIC_LISTEN
+              value: ":8080"
+            - name: ERIC_LOG_LEVEL
+              value: {{ .Values.logLevel | quote }}
+            - name: ERIC_SERVICE_LOG_LEVEL
+              value: {{ .Values.serviceLogLevel | quote }}
+            - name: ERIC_MAX_BODY
+              value: {{ .Values.maxBody | quote }}
+            {{- if include "eric-rest.tokensSecret" . }}
+            - name: ERIC_API_TOKENS_FILE
+              value: /etc/eric-rest/tokens/{{ .Values.auth.key }}
+            {{- end }}
+            {{- if .Values.tls.existingSecret }}
+            - name: ERIC_TLS_CERT
+              value: /etc/eric-rest/tls/tls.crt
+            - name: ERIC_TLS_KEY
+              value: /etc/eric-rest/tls/tls.key
+            {{- end }}
+            {{- if .Values.tls.clientCA.existingSecret }}
+            - name: ERIC_TLS_CLIENT_CA
+              value: /etc/eric-rest/client-ca/{{ .Values.tls.clientCA.key }}
+            {{- end }}
+            {{- with .Values.env }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              scheme: {{ include "eric-rest.scheme" . | upper }}
+            periodSeconds: 1
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              scheme: {{ include "eric-rest.scheme" . | upper }}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+              scheme: {{ include "eric-rest.scheme" . | upper }}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          {{- if .Values.preStopSleepSeconds }}
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: {{ .Values.preStopSleepSeconds }}
+          {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if include "eric-rest.tokensSecret" . }}
+            - name: tokens
+              mountPath: /etc/eric-rest/tokens
+              readOnly: true
+            {{- end }}
+            {{- if .Values.tls.existingSecret }}
+            - name: tls
+              mountPath: /etc/eric-rest/tls
+              readOnly: true
+            {{- end }}
+            {{- if .Values.tls.clientCA.existingSecret }}
+            - name: client-ca
+              mountPath: /etc/eric-rest/client-ca
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        {{- with include "eric-rest.tokensSecret" . }}
+        - name: tokens
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+        {{- with .Values.tls.existingSecret }}
+        - name: tls
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+        {{- with .Values.tls.clientCA.existingSecret }}
+        - name: client-ca
+          secret:
+            secretName: {{ . }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.topologySpreadConstraints }}
+      topologySpreadConstraints:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

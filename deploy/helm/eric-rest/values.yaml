@@ -1,0 +1,124 @@
+# Your manufacturer ID (Hersteller-ID), five digits. Required.
+manufacturerId: ""
+
+# Which forms the image carries: private, small-business, company or full. slim keeps only the current tax years.
+package: small-business
+slim: false
+
+image:
+  repository: ghcr.io/siemendev/eric-rest
+  # Defaults to the chart's appVersion and the package, such as 1.5.0-small-business-slim.
+  tag: ""
+  # Pins the image by digest; wins over the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# ERiC runs one call at a time per instance; more replicas handle more requests at once.
+replicaCount: 2
+
+logLevel: info
+serviceLogLevel: info
+maxBody: 32MB
+
+# Bearer tokens (ERIC_API_TOKENS_FILE). Either name an existing Secret holding one token per line under `key`, or
+# list the tokens and the chart creates the Secret.
+auth:
+  existingSecret: ""
+  key: tokens
+  tokens: []
+
+# HTTPS. `existingSecret` is a kubernetes.io/tls Secret (tls.crt, tls.key), such as one cert-manager issues; eric-rest
+# picks up a renewed certificate without a restart. With `clientCA.existingSecret` every request but GET /healthz
+# needs a client certificate signed by a CA in its `key`.
+tls:
+  existingSecret: ""
+  clientCA:
+    existingSecret: ""
+    key: ca.crt
+
+# More environment variables for the container, as Kubernetes EnvVar entries.
+env: []
+
+service:
+  type: ClusterIP
+  port: 8080
+  annotations: {}
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  #  - host: eric-rest.example.com
+  #    paths: ["/"]
+  tls: []
+  #  - secretName: eric-rest-tls
+  #    hosts: [eric-rest.example.com]
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 70
+  # Scales on ERiC's queue instead: the average number of requests waiting per pod. Needs eric_rest_eric_queue_waiting
+  # in the custom metrics API, for example through prometheus-adapter.
+  targetQueueWaiting: ""
+  behavior: {}
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+metrics:
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    labels: {}
+    # Merged into the ServiceMonitor's endpoint, for example `authorization` when tokens are on, or `tlsConfig`.
+    endpoint: {}
+
+# With enabled, only the peers in `from` reach the service (NetworkPolicy peers: podSelector, namespaceSelector,
+# ipBlock). An empty list lets nobody in.
+networkPolicy:
+  enabled: false
+  from: []
+
+# eric-rest stops taking requests on SIGTERM and finishes running ones for up to 30 seconds; preStopSleepSeconds
+# gives the load balancer time to stop sending new ones first.
+preStopSleepSeconds: 5
+terminationGracePeriodSeconds: 45
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+podAnnotations: {}
+podLabels: {}
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+priorityClassName: ""
+nodeSelector: {}
+tolerations: []
+affinity: {}
+topologySpreadConstraints: []
+
+tests:
+  image: curlimages/curl:8.17.0

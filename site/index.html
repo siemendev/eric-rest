@@ -146,15 +146,20 @@
 </section>
 
 <div class="cta" id="run">
-  <div class="term"><span class="p">$</span> docker run --rm -p 8080:8080 \
+  <div class="term"><span class="c"># Docker</span>
+<span class="p">$</span> docker run --rm -p 8080:8080 \
     -e ERIC_MANUFACTURER_ID=12345 \
     ghcr.io/siemendev/eric-rest:small-business
-<span class="p">$</span> curl -s localhost:8080/healthz -w '%{http_code}\n'
-204</div>
+
+<span class="c"># Kubernetes</span>
+<span class="p">$</span> helm install eric-rest \
+    oci://ghcr.io/siemendev/charts/eric-rest \
+    --set manufacturerId=12345</div>
   <div>
     <h2>Run it</h2>
     <p class="intro">As a Docker image for linux/amd64 and linux/arm64, or as a tarball for Linux x86-64 from the <a href="https://github.com/siemendev/eric-rest/releases">releases</a>. Replace 12345 with your own manufacturer ID.</p>
-    <p style="margin-top:22px"><a class="btn" href="api/">Read the API reference</a><a class="btn ghost" href="https://github.com/siemendev/eric-rest#readme">Read the README</a></p>
+    <p class="intro">On Kubernetes with the Helm chart, released with every version. <a href="https://github.com/siemendev/eric-rest/tree/main/deploy#readme">Ready-made setups</a> for Cloud Run, Azure Container Apps, AWS and Docker Compose.</p>
+    <div class="actions" style="margin-top:22px"><a class="btn" href="api/">Read the API reference</a><a class="btn ghost" href="https://github.com/siemendev/eric-rest#readme">Read the README</a></div>
   </div>
 </div>
 
