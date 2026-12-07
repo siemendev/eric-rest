@@ -344,8 +344,8 @@ type PrintRequest struct {
 	// Example: UStVA_2026
 	DataTypeVersion *DataTypeVersion `json:"dataTypeVersion,omitempty"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID,
+	// and a VAT or wage tax pre-return no Kz09; the service sets its own.
 	Xml string `json:"xml"`
 }
 
@@ -367,8 +367,8 @@ type ProcessRequest struct {
 	// Send Present to send the data set after validation.
 	Send *Send `json:"send,omitempty"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID,
+	// and a VAT or wage tax pre-return no Kz09; the service sets its own.
 	Xml string `json:"xml"`
 }
 
@@ -519,8 +519,8 @@ type SendRequest struct {
 	// Pin The certificate's PIN.
 	Pin string `json:"pin"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID,
+	// and a VAT or wage tax pre-return no Kz09; the service sets its own.
 	Xml string `json:"xml"`
 }
 
@@ -633,8 +633,8 @@ type ValidateRequest struct {
 	// Pdf Return the printed data set as PDF, with ERiC's preview watermark.
 	Pdf *bool `json:"pdf,omitempty"`
 
-	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID;
-	// the service sets its own.
+	// Xml The complete ELSTER XML (TransferHeader and DatenTeil), UTF-8. The TransferHeader needs no HerstellerID,
+	// and a VAT or wage tax pre-return no Kz09; the service sets its own.
 	Xml string `json:"xml"`
 }
 
