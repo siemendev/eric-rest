@@ -64,18 +64,34 @@ func (f *fakeERiC) Process(req eric.Request, cert *eric.Certificate) (eric.Resul
 const withMarker = `<Elster><TransferHeader><Testmerker>700000004</Testmerker><DatenLieferant>x</DatenLieferant></TransferHeader></Elster>`
 const withoutMarker = `<Elster><TransferHeader><DatenLieferant>x</DatenLieferant></TransferHeader></Elster>`
 
-func post(t *testing.T, f *fakeERiC, body string) (int, map[string]any) {
+func newServer(t *testing.T, f *fakeERiC) *Server {
 	t.Helper()
-	srv := httptest.NewServer((&Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
+	return &Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+}
+
+func request(t *testing.T, s *Server, method, path string, body io.Reader) (int, http.Header, map[string]any) {
+	t.Helper()
+	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
-	resp, err := http.Post(srv.URL+"/process", "application/json", strings.NewReader(body))
+	req, err := http.NewRequest(method, srv.URL+path, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	var out map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&out)
-	return resp.StatusCode, out
+	return resp.StatusCode, resp.Header, out
+}
+
+func post(t *testing.T, f *fakeERiC, body string) (int, map[string]any) {
+	t.Helper()
+	status, _, out := request(t, newServer(t, f), http.MethodPost, "/process", strings.NewReader(body))
+	return status, out
 }
 
 func TestValidateOnly(t *testing.T) {
@@ -166,5 +182,46 @@ func TestSentDataSetCarriesTheManufacturerID(t *testing.T) {
 	post(t, f, `{"dataTypeVersion":"UStVA_2026","xml":"`+withoutMarker+`"}`)
 	if !strings.Contains(f.got.XML, "<HerstellerID>12345</HerstellerID><DatenLieferant>") {
 		t.Fatalf("xml %s", f.got.XML)
+	}
+}
+
+func TestBadRequestsSayWhyWithoutQuotingTheBody(t *testing.T) {
+	cases := []struct {
+		name, method, path, body string
+		status                   int
+		want                     string
+	}{
+		{"empty body", "POST", "/process", ``, 400, "the request body is empty"},
+		{"syntax", "POST", "/process", `{"xml": SECRET}`, 400, "syntax error at byte 9"},
+		{"truncated", "POST", "/process", `{"xml": "SECRET`, 400, "ends in the middle"},
+		{"not an object", "POST", "/check", `["SECRET"]`, 400, "must be a JSON object"},
+		{"wrong type", "POST", "/process", `{"dataTypeVersion":"x","xml":"<a/>","send":{"certificate":"cGZ4","pin":"1","live":"SECRET"}}`, 400, "send.live must be a boolean, not a string"},
+		{"number for string", "POST", "/certificate", `{"certificate":"cGZ4","pin":123456789}`, 400, "pin must be a string, not a number"},
+		{"bad base64", "POST", "/certificate", `{"certificate":"SECRET!!","pin":"1"}`, 400, "not valid base64 (illegal data at byte 6)"},
+		{"bad query parameter", "GET", "/tax-offices?test=SECRET", ``, 400, "parameter test has an invalid format"},
+		{"unknown endpoint", "GET", "/SECRET", ``, 404, "no such endpoint"},
+		{"wrong method", "DELETE", "/process", ``, 405, "this endpoint accepts POST only"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			status, header, out := request(t, newServer(t, &fakeERiC{}), c.method, c.path, strings.NewReader(c.body))
+			msg, _ := out["error"].(string)
+			if status != c.status || !strings.Contains(msg, c.want) {
+				t.Fatalf("status %d, error %q; want %d, %q", status, msg, c.status, c.want)
+			}
+			if strings.Contains(msg, "SECRET") {
+				t.Fatalf("error quotes the request: %q", msg)
+			}
+			if ct := header.Get("Content-Type"); ct != "application/json" {
+				t.Fatalf("Content-Type %q", ct)
+			}
+		})
+	}
+}
+
+func TestWrongMethodNamesTheAllowedOnes(t *testing.T) {
+	status, header, _ := request(t, newServer(t, &fakeERiC{}), http.MethodPost, "/version", nil)
+	if status != http.StatusMethodNotAllowed || header.Get("Allow") != "GET" {
+		t.Fatalf("status %d, Allow %q", status, header.Get("Allow"))
 	}
 }
