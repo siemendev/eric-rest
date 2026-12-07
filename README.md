@@ -26,8 +26,9 @@ as `ERiC-lizenz.pdf` in every release and image.
 
 ## Run it
 
-eric-rest comes in four packages that differ only in the forms they carry; see
-[Packages](#packages). `latest` is `small-business`.
+eric-rest comes in four packages that differ only in the forms they carry, each also as a `-slim` variant with
+only the current tax years; see [Packages](#packages). `latest` is `small-business`, `slim` is
+`small-business-slim`.
 
 Docker (`linux/amd64` natively, `linux/arm64` under emulation, see below):
 
@@ -36,10 +37,10 @@ docker run --rm -p 8080:8080 -e ERIC_MANUFACTURER_ID=12345 ghcr.io/siemendev/eri
 curl -s localhost:8080/openapi.yaml
 ```
 
-Binary (Linux x86-64): download `eric-rest_<version>_<package>_linux_amd64.tar.gz` from the
-[releases](https://github.com/siemendev/eric-rest/releases); it contains the binary, the ERiC libraries in `lib/`
-and ERiC's licence. Every file and image carries a build provenance attestation; see
-[Verifying a release](SECURITY.md#verifying-a-release).
+Binary (Linux x86-64): download `eric-rest_<version>_<variant>_linux_amd64.tar.gz` (for example
+`small-business` or `small-business-slim`) from the [releases](https://github.com/siemendev/eric-rest/releases); it
+contains the binary, the ERiC libraries in `lib/` and ERiC's licence. Every file and image carries a build
+provenance attestation; see [Verifying a release](SECURITY.md#verifying-a-release).
 
 ```bash
 tar xzf eric-rest_*_small-business_linux_amd64.tar.gz && cd eric-rest_*_small-business_linux_amd64
@@ -81,17 +82,19 @@ developer area.
 
 Around that, ERiC's helpers, answered as JSON:
 
-| Endpoint                                 | What it does                                                               |
-|------------------------------------------|----------------------------------------------------------------------------|
-| `GET /version`                           | eric-rest's version and those of the loaded ERiC libraries and plugins     |
-| `POST /check`                            | checks a tax number, tax office number, tax ID, W-IdNr, IBAN, BIC or EW-Az |
-| `POST /tax-numbers`                      | converts a tax number between ELSTER's 13 digits and the notice format     |
-| `GET /tax-offices/states`                | the states' tax office numbers                                             |
-| `GET /tax-offices?state=28` or `?test=true` | a state's tax offices, or the test tax offices                             |
-| `GET /tax-offices/{number}`              | a tax office's addresses, contacts, bank accounts and opening hours        |
-| `GET /selection-lists/{dataTypeVersion}` | the selection lists of a data type's open enumeration fields               |
-| `POST /certificate`                      | a certificate's properties; also tells whether the PIN is right            |
-| `POST /decrypt`                          | decrypts data fetched with ElsterDatenabholung                             |
+| Endpoint                                    | What it does                                                                   |
+|---------------------------------------------|--------------------------------------------------------------------------------|
+| `GET /version`                              | eric-rest's version, its package and the versions of the loaded ERiC libraries |
+| `POST /check`                               | checks a tax number, tax office number, tax ID, W-IdNr, IBAN, BIC or EW-Az     |
+| `POST /tax-numbers`                         | converts a tax number between ELSTER's 13 digits and the notice format         |
+| `GET /tax-offices/states`                   | the states' tax office numbers                                                 |
+| `GET /tax-offices?state=28` or `?test=true` | a state's tax offices, or the test tax offices                                 |
+| `GET /tax-offices/{number}`                 | a tax office's addresses, contacts, bank accounts and opening hours            |
+| `GET /selection-lists/{dataTypeVersion}`    | the selection lists of a data type's open enumeration fields                   |
+| `POST /certificate`                         | a certificate's properties; also tells whether the PIN is right                |
+| `POST /decrypt`                             | decrypts data fetched with ElsterDatenabholung                                 |
+
+`/process` and `/selection-lists` only know the forms of the running [package](#packages).
 
 ```bash
 curl -s localhost:8080/tax-numbers -H 'Content-Type: application/json' -d '{"notice":"181/815/08155","state":"91"}'
@@ -103,22 +106,26 @@ When ERiC turns the input down, the answer is a `422` with ERiC's return code an
 ## Packages
 
 ERiC's plugins for all forms and tax years come to about 1.4 GB. Each package carries `libericapi`, its
-dependencies, `commonData` and the plugins for its forms, each from tax year 2022 on (four years back covers late
-returns). Every package builds on the one before it.
+dependencies, `commonData` and the plugins for its forms. Every package builds on the one before it. Sizes are
+unpacked, ERiC's libraries included.
 
-| Package          | Adds                                                                                                   | Size   |
-|------------------|--------------------------------------------------------------------------------------------------------|--------|
-| `private`        | income tax (`ESt`), Datenabholung and Bescheiddaten, `Vollmachten`, `Einspruch`, `ElsterNachricht`     | 130 MB |
-| `small-business` | VAT (`UStVA`, `USt`), `EUER`, trade tax (`GewSt`), `ZMDO`                                              | 250 MB |
-| `company`        | corporate tax (`KSt`, `KStZ`, `GewStZ`), E-Bilanz (`Bilanz`), `FEIN`, `LStA`, `KapEStA`                | 650 MB |
-| `full`           | every other plugin                                                                                     | 940 MB |
+Forms ERiC ships per tax year come back to 2016. The `-slim` variant of a package keeps them only from 2025 on,
+enough for current returns and VAT pre-returns; take the full variant to file or correct older years.
 
-Images are tagged `<version>-<package>`, `<major>.<minor>-<package>`, `<major>-<package>` and `<package>`; the plain
-version tags and `latest` are `small-business`. `GET /version` names the package. To build your own:
+| Package          | Adds                                                                                               | Size     | `-slim` |
+|------------------|----------------------------------------------------------------------------------------------------|----------|---------|
+| `private`        | income tax (`ESt`), Datenabholung and Bescheiddaten, `Vollmachten`, `Einspruch`, `ElsterNachricht` | 200 MB   | 90 MB   |
+| `small-business` | VAT (`UStVA`, `USt`), `EUER`, trade tax (`GewSt`), `ZMDO`                                          | 450 MB   | 140 MB  |
+| `company`        | corporate tax (`KSt`, `KStZ`, `GewStZ`), E-Bilanz (`Bilanz`), `FEIN`, `LStA`, `KapEStA`            | 1.1 GB   | 390 MB  |
+| `full`           | every other plugin                                                                                 | 1.5 GB   | 600 MB  |
+
+Images are tagged `<version>-<variant>`, `<major>.<minor>-<variant>`, `<major>-<variant>` and `<variant>`, where
+the variant is a package with or without `-slim`. The plain version tags and `latest` are `small-business`;
+`<version>-slim` and `slim` are `small-business-slim`. `GET /version` names the variant. To build your own:
 
 ```bash
-docker buildx build --build-arg ERIC_PACKAGE=company -t eric-rest .
-docker buildx build --build-arg ERIC_PLUGINS="UStVA_* ESt_*" --build-arg ERIC_FROM_YEAR=2024 -t eric-rest .
+docker buildx build --build-arg ERIC_PACKAGE=company --build-arg ERIC_SLIM=true -t eric-rest .
+docker buildx build --build-arg ERIC_PLUGINS="UStVA_* ESt_*" --build-arg ERIC_SLIM=true --build-arg ERIC_FROM_YEAR=2024 -t eric-rest .
 ```
 
 ERiC exists for x86-64 only. The `arm64` image runs the amd64 binary under qemu's user-mode emulator inside the
@@ -129,8 +136,8 @@ validating and sending returns.
 
 The tax administration raises the minimum ERiC version every spring; older versions can no longer send. New forms
 for the coming year arrive with the autumn release. To move to a new ERiC, set `ERIC_VERSION`, `ERIC_RELEASE` and
-`ERIC_SHA256` at the top of the [`Dockerfile`](Dockerfile) and cut a release. With the autumn release, also move
-`ERIC_FROM_YEAR` on by one.
+`ERIC_SHA256` at the top of the [`Dockerfile`](Dockerfile) and cut a release. Once a tax year's returns are
+done, move `ERIC_FROM_YEAR`, the first year the `-slim` variants keep, on by one.
 
 ## Development
 
@@ -144,9 +151,9 @@ docker buildx build --target bundle --output type=local,dest=dist .
 Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md), and [SECURITY.md](SECURITY.md) for reporting
 vulnerabilities. What changed in each release is in [CHANGELOG.md](CHANGELOG.md).
 
-Releases are built by GitHub Actions from a `v*` tag: the tarballs, and the multi-arch images on
-`ghcr.io/siemendev/eric-rest`, each with a build provenance attestation and the images with an SBOM. How a release
-is cut is in [RELEASING.md](RELEASING.md).
+Releases are built by GitHub Actions from a `v*` tag: a tarball and a multi-arch image on
+`ghcr.io/siemendev/eric-rest` for each package, with and without `-slim`, each with a build provenance attestation
+and the images with an SBOM. How a release is cut is in [RELEASING.md](RELEASING.md).
 
 ## Licence
 

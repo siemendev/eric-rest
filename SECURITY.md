@@ -23,9 +23,9 @@ Every release file and image carries a build provenance attestation, made by the
 repository:
 
 ```bash
-gh attestation verify eric-rest_<version>_<package>_linux_amd64.tar.gz --repo siemendev/eric-rest
-gh attestation verify oci://ghcr.io/siemendev/eric-rest:<version>-<package> --repo siemendev/eric-rest
+gh attestation verify eric-rest_<version>_<variant>_linux_amd64.tar.gz --repo siemendev/eric-rest
+gh attestation verify oci://ghcr.io/siemendev/eric-rest:<version>-<variant> --repo siemendev/eric-rest
 ```
 
 The images also carry an SBOM:
-`docker buildx imagetools inspect ghcr.io/siemendev/eric-rest:<version>-<package> --format '{{ json .SBOM }}'`.
+`docker buildx imagetools inspect ghcr.io/siemendev/eric-rest:<version>-<variant> --format '{{ json .SBOM }}'`.
