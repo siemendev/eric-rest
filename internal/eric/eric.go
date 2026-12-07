@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"unsafe"
 
 	"github.com/ebitengine/purego"
@@ -96,14 +97,36 @@ type Certificate struct {
 
 // Library is a loaded ERiC. All calls go through one goroutine locked to its OS thread.
 type Library struct {
-	jobs chan func(*api)
+	jobs    chan func(*api)
+	closing chan struct{}
+	stopped chan struct{}
+	once    sync.Once
+}
+
+// ErrClosed is returned for calls made or still waiting after Close.
+var ErrClosed = errors.New("ERiC is shut down")
+
+func newLibrary() *Library {
+	return &Library{jobs: make(chan func(*api)), closing: make(chan struct{}), stopped: make(chan struct{})}
+}
+
+// serve runs jobs until Close.
+func (l *Library) serve(a *api) {
+	for {
+		select {
+		case job := <-l.jobs:
+			job(a)
+		case <-l.closing:
+			return
+		}
+	}
 }
 
 // Open loads libericapi.so from libDir and keeps it loaded until Close. ERiC's log goes to log, one record per
 // line; with logDir set, ERiC writes its own eric.log there instead.
 func Open(libDir, logDir string, log *slog.Logger) (*Library, error) {
 	ready := make(chan error, 1)
-	l := &Library{jobs: make(chan func(*api))}
+	l := newLibrary()
 	go l.run(libDir, logDir, log, ready)
 	if err := <-ready; err != nil {
 		return nil, err
@@ -179,17 +202,19 @@ func (l *Library) run(libDir, logDir string, log *slog.Logger, ready chan<- erro
 		}
 	}
 	ready <- nil
-	for job := range l.jobs {
-		job(a)
-	}
+	defer close(l.stopped)
+	l.serve(a)
 	if stream != nil {
 		a.registerLog(0, 0, 0)
 	}
 	a.shutdown()
 }
 
-// Close shuts ERiC down.
-func (l *Library) Close() { close(l.jobs) }
+// Close lets a running call finish, turns away the waiting ones and shuts ERiC down.
+func (l *Library) Close() {
+	l.once.Do(func() { close(l.closing) })
+	<-l.stopped
+}
 
 // do runs fn on ERiC's thread once the jobs before it are done. A job whose ctx ends while it waits never runs and
 // do returns ctx's error; a job that has started runs to the end.
@@ -207,6 +232,8 @@ func (l *Library) do(ctx context.Context, fn func(*api)) error {
 	case l.jobs <- job:
 	case <-ctx.Done():
 		return ctx.Err()
+	case <-l.closing:
+		return ErrClosed
 	}
 	<-done
 	return skipped

@@ -8,11 +8,10 @@ import (
 )
 
 func worker() *Library {
-	l := &Library{jobs: make(chan func(*api))}
+	l := newLibrary()
 	go func() {
-		for job := range l.jobs {
-			job(nil)
-		}
+		defer close(l.stopped)
+		l.serve(nil)
 	}()
 	return l
 }
@@ -82,5 +81,37 @@ func TestRunningJobFinishes(t *testing.T) {
 	})
 	if err != nil || !finished {
 		t.Fatalf("err %v finished %v", err, finished)
+	}
+}
+
+func TestWaitingCallAfterCloseReturns(t *testing.T) {
+	l := worker()
+	release := make(chan struct{})
+	started := make(chan struct{})
+	go func() {
+		_ = l.do(context.Background(), func(*api) {
+			close(started)
+			<-release
+		})
+	}()
+	<-started
+
+	waited := make(chan error, 1)
+	go func() { waited <- l.do(context.Background(), func(*api) { t.Error("ran after Close") }) }()
+	closed := make(chan struct{})
+	go func() { l.Close(); close(closed) }()
+	select {
+	case err := <-waited:
+		if !errors.Is(err, ErrClosed) {
+			t.Fatalf("waiting call: %v", err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("waiting call still blocks after Close")
+	}
+	close(release)
+	<-closed
+	l.Close()
+	if err := l.do(context.Background(), func(*api) {}); !errors.Is(err, ErrClosed) {
+		t.Fatalf("call after Close: %v", err)
 	}
 }
