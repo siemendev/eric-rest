@@ -14,8 +14,11 @@ import (
 	"strconv"
 	"strings"
 
+	"go.yaml.in/yaml/v4"
+
 	"github.com/siemendev/eric-rest/api"
 	"github.com/siemendev/eric-rest/internal/eric"
+	"github.com/siemendev/eric-rest/internal/metrics"
 )
 
 // ERiC is what the server needs from eric.Library.
@@ -46,11 +49,26 @@ type Server struct {
 	Log            *slog.Logger
 	// MaxBody is the largest request body accepted, DefaultMaxBody when zero.
 	MaxBody int64
+	// Metrics, when set, counts requests and ERiC calls and is served at /metrics.
+	Metrics *metrics.Metrics
+
+	specJSON map[string]any
 }
 
 var _ api.StrictServerInterface = (*Server)(nil)
 
 func (s *Server) Handler() http.Handler {
+	h := *s
+	if h.Metrics != nil {
+		h.ERiC = instrumented{ERiC: h.ERiC, m: h.Metrics}
+	}
+	if spec, err := specJSON(h.ServiceVersion); err == nil {
+		h.specJSON = spec
+	}
+	return h.handler()
+}
+
+func (s *Server) handler() http.Handler {
 	limit := s.MaxBody
 	if limit <= 0 {
 		limit = DefaultMaxBody
@@ -73,8 +91,12 @@ func (s *Server) Handler() http.Handler {
 			writeError(w, http.StatusBadRequest, paramError(err))
 		},
 	})
+	if s.Metrics != nil {
+		mux.Handle("GET /metrics", s.Metrics.Handler())
+	}
 	mux.Handle("/", routeError(mux))
 	return s.observe(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, r.Pattern = mux.Handler(r)
 		if r.ContentLength > limit {
 			writeError(w, http.StatusRequestEntityTooLarge, tooLarge)
 			return
@@ -96,6 +118,26 @@ func (s *Server) Health(context.Context, api.HealthRequestObject) (api.HealthRes
 func (s *Server) Spec(context.Context, api.SpecRequestObject) (api.SpecResponseObject, error) {
 	spec := specWithVersion(api.Spec, s.ServiceVersion)
 	return api.Spec200ApplicationyamlResponse{Body: bytes.NewReader(spec), ContentLength: int64(len(spec))}, nil
+}
+
+func (s *Server) SpecJSON(context.Context, api.SpecJSONRequestObject) (api.SpecJSONResponseObject, error) {
+	spec := s.specJSON
+	if spec == nil {
+		var err error
+		if spec, err = specJSON(s.ServiceVersion); err != nil {
+			return nil, err
+		}
+	}
+	return api.SpecJSON200JSONResponse(spec), nil
+}
+
+// specJSON is the spec with the running service's version, decoded to be served as JSON.
+func specJSON(version string) (map[string]any, error) {
+	var spec map[string]any
+	if err := yaml.Unmarshal(specWithVersion(api.Spec, version), &spec); err != nil {
+		return nil, err
+	}
+	return spec, nil
 }
 
 var infoVersion = regexp.MustCompile(`(?m)^(info:\n(?:[ #].*\n|\n)*?  version:) .*$`)

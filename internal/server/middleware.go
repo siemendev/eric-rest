@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -37,22 +38,35 @@ func (s *Server) observe(next http.Handler) http.Handler {
 		rec := &recorder{ResponseWriter: w}
 		next.ServeHTTP(rec, r)
 
+		elapsed := time.Since(start)
 		level := slog.LevelInfo
-		if r.URL.Path == "/healthz" {
+		if r.URL.Path == "/healthz" || r.URL.Path == "/metrics" {
 			level = slog.LevelDebug
 		}
 		if rec.status == 0 {
 			rec.status = http.StatusOK
 		}
+		s.Metrics.Request(route(r.Pattern), r.Method, rec.status, elapsed)
 		s.log(r.Context()).LogAttrs(r.Context(), level, "request",
 			slog.String("method", r.Method),
 			slog.String("path", r.URL.Path),
 			slog.String("query", r.URL.RawQuery),
 			slog.Int("status", rec.status),
 			slog.Int64("bytes", rec.bytes),
-			slog.Float64("durationMs", float64(time.Since(start).Microseconds())/1000),
+			slog.Float64("durationMs", float64(elapsed.Microseconds())/1000),
 		)
 	})
+}
+
+// route is the path of the pattern a request matched, so that metrics never carry raw paths.
+func route(pattern string) string {
+	if _, path, ok := strings.Cut(pattern, " "); ok {
+		pattern = path
+	}
+	if pattern == "" || pattern == "/" {
+		return "unmatched"
+	}
+	return pattern
 }
 
 type recorder struct {

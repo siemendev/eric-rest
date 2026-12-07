@@ -3,6 +3,8 @@ package eric
 import (
 	"context"
 	"errors"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -113,5 +115,43 @@ func TestWaitingCallAfterCloseReturns(t *testing.T) {
 	l.Close()
 	if err := l.do(context.Background(), func(*api) {}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("call after Close: %v", err)
+	}
+}
+
+type queueLog struct {
+	mu     sync.Mutex
+	events []string
+}
+
+func (q *queueLog) add(e string) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.events = append(q.events, e)
+}
+
+func (q *queueLog) Enqueued()               { q.add("enqueued") }
+func (q *queueLog) Started(time.Duration)   { q.add("started") }
+func (q *queueLog) Abandoned(time.Duration) { q.add("abandoned") }
+func (q *queueLog) Finished()               { q.add("finished") }
+func (q *queueLog) String() string {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return strings.Join(q.events, " ")
+}
+
+func TestObserverFollowsTheQueue(t *testing.T) {
+	l := worker()
+	defer l.Close()
+	q := &queueLog{}
+	l.Observe(q)
+
+	if err := l.do(context.Background(), func(*api) {}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = l.do(ctx, func(*api) {})
+	if got := q.String(); got != "enqueued started finished enqueued abandoned" {
+		t.Fatalf("events: %s", got)
 	}
 }

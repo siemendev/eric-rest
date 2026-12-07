@@ -533,6 +533,9 @@ type ServerInterface interface {
 	// (GET /healthz)
 	Health(w http.ResponseWriter, r *http.Request)
 
+	// (GET /openapi.json)
+	SpecJSON(w http.ResponseWriter, r *http.Request)
+
 	// (GET /openapi.yaml)
 	Spec(w http.ResponseWriter, r *http.Request)
 	// Process Validate a data set, optionally print it and send it.
@@ -614,6 +617,20 @@ func (siw *ServerInterfaceWrapper) Health(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Health(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SpecJSON operation middleware
+func (siw *ServerInterfaceWrapper) SpecJSON(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SpecJSON(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -929,6 +946,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/healthz", wrapper.Health)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.yaml", wrapper.Spec)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.json", wrapper.SpecJSON)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/process", wrapper.Process)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/version", wrapper.Version)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/check", wrapper.Check)
@@ -1184,6 +1202,27 @@ type Health204Response struct {
 func (response Health204Response) VisitHealthResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type SpecJSONRequestObject struct {
+}
+
+type SpecJSONResponseObject interface {
+	VisitSpecJSONResponse(w http.ResponseWriter) error
+}
+
+type SpecJSON200JSONResponse map[string]any
+
+func (response SpecJSON200JSONResponse) VisitSpecJSONResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type SpecRequestObject struct {
@@ -1633,6 +1672,9 @@ type StrictServerInterface interface {
 	// (GET /healthz)
 	Health(ctx context.Context, request HealthRequestObject) (HealthResponseObject, error)
 
+	// (GET /openapi.json)
+	SpecJSON(ctx context.Context, request SpecJSONRequestObject) (SpecJSONResponseObject, error)
+
 	// (GET /openapi.yaml)
 	Spec(ctx context.Context, request SpecRequestObject) (SpecResponseObject, error)
 	// Process Validate a data set, optionally print it and send it.
@@ -1810,6 +1852,30 @@ func (sh *strictHandler) Health(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(HealthResponseObject); ok {
 		if err := validResponse.VisitHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SpecJSON operation middleware
+func (sh *strictHandler) SpecJSON(w http.ResponseWriter, r *http.Request) {
+	var request SpecJSONRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SpecJSON(ctx, request.(SpecJSONRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SpecJSON")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SpecJSONResponseObject); ok {
+		if err := validResponse.VisitSpecJSONResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
