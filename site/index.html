@@ -236,23 +236,22 @@ footer nav a{margin:0 0 0 20px;font-weight:400;color:var(--grey)}
 
 <section>
   <h2>One request, one answer</h2>
-  <p class="intro"><code>POST /process</code> validates a data set, prints it if you ask and sends it. The answer carries ERiC's return code, its findings and the tax office server's response.</p>
+  <p class="intro"><code>POST /data-sets/send</code> validates a data set, prints it if you ask and sends it. The answer carries the transfer ticket, ERiC's findings and the tax office server's response as JSON; a data set ERiC turns down is a <code>422</code> with its findings. <code>/data-sets/validate</code> only checks, <code>/data-sets/print</code> answers the PDF itself.</p>
   <div class="split">
     <div><h3>Request</h3><pre>{
-  <span class="k">"dataTypeVersion"</span>: <span class="s">"UStVA_2026"</span>,
   <span class="k">"xml"</span>: <span class="s">"&lt;Elster xmlns=…&gt;…&lt;/Elster&gt;"</span>,
   <span class="k">"pdf"</span>: true,
-  <span class="k">"send"</span>: {
-    <span class="k">"certificate"</span>: <span class="s">"MIIKZQIBAzCC…"</span>,
-    <span class="k">"pin"</span>: <span class="s">"123456"</span>
-  }
+  <span class="k">"certificate"</span>: <span class="s">"MIIKZQIBAzCC…"</span>,
+  <span class="k">"pin"</span>: <span class="s">"123456"</span>
 }</pre></div>
     <div><h3>Answer</h3><pre>{
-  <span class="k">"ok"</span>: true,
   <span class="k">"code"</span>: 0,
-  <span class="k">"result"</span>: <span class="s">"&lt;EricBearbeitungErfolg&gt;…"</span>,
+  <span class="k">"ticket"</span>: <span class="s">"eh18kq3n5s1oafx…"</span>,
+  <span class="k">"findings"</span>: [{ <span class="k">"severity"</span>: <span class="s">"hint"</span>, <span class="k">"text"</span>: <span class="s">"…"</span> }],
+  <span class="k">"server"</span>: { <span class="k">"code"</span>: <span class="s">"0"</span>, <span class="k">"text"</span>: <span class="s">"…"</span> },
   <span class="k">"pdf"</span>: <span class="s">"JVBERi0xLjcK…"</span>,
-  <span class="k">"serverResponse"</span>: <span class="s">"&lt;Elster&gt;…&lt;TransferTicket&gt;…"</span>
+  <span class="k">"result"</span>: <span class="s">"&lt;EricBearbeitungErfolg&gt;…"</span>,
+  <span class="k">"serverResponse"</span>: <span class="s">"&lt;Elster&gt;…"</span>
 }</pre></div>
   </div>
   <p class="intro" style="margin:24px 0 0">Around that, ERiC's helpers as JSON: checks for tax numbers, tax IDs and bank details, tax number conversion, the tax office directory, a form's selection lists and a certificate's properties. See the <a href="api/">API reference</a>.</p>
@@ -263,7 +262,7 @@ footer nav a{margin:0 0 0 20px;font-weight:400;color:var(--grey)}
   <p class="intro">All of eric-rest's own code is in the <a href="https://github.com/siemendev/eric-rest">open repository</a>, so you can read exactly what runs.</p>
   <div class="grid3">
     <div><h3>Stateless</h3><p>Certificate and PIN come with each send request. Nothing is written to disk, nothing is kept.</p></div>
-    <div><h3>No accidental returns</h3><p>A data set without a Testmerker, so a real return, is only sent with <code>send.live: true</code>.</p></div>
+    <div><h3>No accidental returns</h3><p>A data set without a Testmerker, so a real return, is only sent with <code>live: true</code>.</p></div>
     <div><h3>Verifiable</h3><p>ERiC is downloaded from the tax administration and checked against a pinned SHA-256. Every release carries a build provenance attestation.</p></div>
   </div>
 </section>

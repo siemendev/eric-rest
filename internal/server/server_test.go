@@ -1,15 +1,19 @@
 package server
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
+	"github.com/siemendev/eric-rest/api"
 	"github.com/siemendev/eric-rest/internal/eric"
 )
 
@@ -20,9 +24,16 @@ type fakeERiC struct {
 	out   map[string]string
 	err   error
 	calls []string
+	// pdf, when set, is what Process prints; code is its return code, result and server its XML answers.
+	pdf            []byte
+	code           int32
+	result, server string
 }
 
-func (f *fakeERiC) answer(call string) (string, error) {
+func (f *fakeERiC) answer(ctx context.Context, call string) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	f.calls = append(f.calls, call)
 	if f.err != nil {
 		return "", f.err
@@ -31,51 +42,86 @@ func (f *fakeERiC) answer(call string) (string, error) {
 	return f.out[name], nil
 }
 
-func (f *fakeERiC) Version() (string, error) { return f.answer("Version") }
-func (f *fakeERiC) Check(kind eric.Check, value string) error {
-	_, err := f.answer(fmt.Sprintf("Check %d %s", kind, value))
+func (f *fakeERiC) Version(ctx context.Context) (string, error) { return f.answer(ctx, "Version") }
+func (f *fakeERiC) Check(ctx context.Context, kind eric.Check, value string) error {
+	_, err := f.answer(ctx, fmt.Sprintf("Check %d %s", kind, value))
 	return err
 }
-func (f *fakeERiC) FormatTaxNumber(elster string) (string, error) {
-	return f.answer("FormatTaxNumber " + elster)
+func (f *fakeERiC) FormatTaxNumber(ctx context.Context, elster string) (string, error) {
+	return f.answer(ctx, "FormatTaxNumber "+elster)
 }
-func (f *fakeERiC) ElsterTaxNumber(notice, state, taxOffice string) (string, error) {
-	return f.answer("ElsterTaxNumber " + notice + "|" + state + "|" + taxOffice)
+func (f *fakeERiC) ElsterTaxNumber(ctx context.Context, notice, state, taxOffice string) (string, error) {
+	return f.answer(ctx, "ElsterTaxNumber "+notice+"|"+state+"|"+taxOffice)
 }
-func (f *fakeERiC) TaxOfficeStates() (string, error)        { return f.answer("TaxOfficeStates") }
-func (f *fakeERiC) TaxOffices(state string) (string, error) { return f.answer("TaxOffices " + state) }
-func (f *fakeERiC) TestTaxOffices() (string, error)         { return f.answer("TestTaxOffices") }
-func (f *fakeERiC) TaxOffice(number string) (string, error) { return f.answer("TaxOffice " + number) }
-func (f *fakeERiC) SelectionLists(dataTypeVersion, field string) (string, error) {
-	return f.answer("SelectionLists " + dataTypeVersion + "|" + field)
+func (f *fakeERiC) TaxOfficeStates(ctx context.Context) (string, error) {
+	return f.answer(ctx, "TaxOfficeStates")
 }
-func (f *fakeERiC) CertificateDetails(cert eric.Certificate) (string, error) {
-	return f.answer("CertificateDetails " + string(cert.PKCS12) + "|" + cert.PIN)
+func (f *fakeERiC) TaxOffices(ctx context.Context, state string) (string, error) {
+	return f.answer(ctx, "TaxOffices "+state)
 }
-func (f *fakeERiC) Decode(cert eric.Certificate, base64 string) (string, error) {
-	return f.answer("Decode " + string(cert.PKCS12) + "|" + cert.PIN + "|" + base64)
+func (f *fakeERiC) TestTaxOffices(ctx context.Context) (string, error) {
+	return f.answer(ctx, "TestTaxOffices")
+}
+func (f *fakeERiC) TaxOffice(ctx context.Context, number string) (string, error) {
+	return f.answer(ctx, "TaxOffice "+number)
+}
+func (f *fakeERiC) SelectionLists(ctx context.Context, dataTypeVersion, field string) (string, error) {
+	return f.answer(ctx, "SelectionLists "+dataTypeVersion+"|"+field)
+}
+func (f *fakeERiC) CertificateDetails(ctx context.Context, cert eric.Certificate) (string, error) {
+	return f.answer(ctx, "CertificateDetails "+string(cert.PKCS12)+"|"+cert.PIN)
+}
+func (f *fakeERiC) Decode(ctx context.Context, cert eric.Certificate, base64 string) (string, error) {
+	return f.answer(ctx, "Decode "+string(cert.PKCS12)+"|"+cert.PIN+"|"+base64)
 }
 
-func (f *fakeERiC) Process(req eric.Request, cert *eric.Certificate) (eric.Result, error) {
+func (f *fakeERiC) Process(ctx context.Context, req eric.Request, cert *eric.Certificate) (eric.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return eric.Result{}, err
+	}
 	f.got, f.cert = &req, cert
-	return eric.Result{Code: 0, Result: "<ok/>"}, nil
+	if f.err != nil {
+		return eric.Result{}, f.err
+	}
+	if f.pdf != nil && req.PDFPath != "" {
+		if err := os.WriteFile(req.PDFPath, f.pdf, 0o600); err != nil {
+			return eric.Result{}, err
+		}
+	}
+	return eric.Result{Code: f.code, Result: f.result, ServerResponse: f.server}, nil
 }
 
 const withMarker = `<Elster><TransferHeader><Testmerker>700000004</Testmerker><DatenLieferant>x</DatenLieferant></TransferHeader></Elster>`
 const withoutMarker = `<Elster><TransferHeader><DatenLieferant>x</DatenLieferant></TransferHeader></Elster>`
 
-func post(t *testing.T, f *fakeERiC, body string) (int, map[string]any) {
+func newServer(t *testing.T, f *fakeERiC) *Server {
 	t.Helper()
-	srv := httptest.NewServer((&Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
+	return &Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+}
+
+func request(t *testing.T, s *Server, method, path string, body io.Reader) (int, http.Header, map[string]any) {
+	t.Helper()
+	srv := httptest.NewServer(s.Handler())
 	defer srv.Close()
-	resp, err := http.Post(srv.URL+"/process", "application/json", strings.NewReader(body))
+	req, err := http.NewRequest(method, srv.URL+path, body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	var out map[string]any
 	_ = json.NewDecoder(resp.Body).Decode(&out)
-	return resp.StatusCode, out
+	return resp.StatusCode, resp.Header, out
+}
+
+func post(t *testing.T, f *fakeERiC, body string) (int, map[string]any) {
+	t.Helper()
+	status, _, out := request(t, newServer(t, f), http.MethodPost, "/process", strings.NewReader(body))
+	return status, out
 }
 
 func TestValidateOnly(t *testing.T) {
@@ -111,17 +157,28 @@ func TestSendNeedsTestMarkerUnlessLive(t *testing.T) {
 	}
 }
 
-func TestSpecIsServed(t *testing.T) {
-	srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, Log: slog.Default()}).Handler())
-	defer srv.Close()
-	resp, err := http.Get(srv.URL + "/openapi.yaml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(body), "openapi: 3") {
-		t.Fatalf("status %d", resp.StatusCode)
+func TestSpecIsServedWithTheServiceVersion(t *testing.T) {
+	for _, version := range []string{"v1.4.2", "dev"} {
+		t.Run(version, func(t *testing.T) {
+			srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, ServiceVersion: version, Log: slog.Default()}).Handler())
+			defer srv.Close()
+			resp, err := http.Get(srv.URL + "/openapi.yaml")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer resp.Body.Close()
+			body, _ := io.ReadAll(resp.Body)
+			if resp.StatusCode != http.StatusOK || !strings.HasPrefix(string(body), "openapi: 3") {
+				t.Fatalf("status %d", resp.StatusCode)
+			}
+			want := "info:\n  title: eric-rest\n  version: \"" + version + "\"\n"
+			if !strings.Contains(string(body), want) {
+				t.Fatalf("no %q in\n%.200s", want, body)
+			}
+			if strings.Count(string(body), "\n") != strings.Count(string(api.Spec), "\n") {
+				t.Fatal("more than the version changed")
+			}
+		})
 	}
 }
 
@@ -148,23 +205,187 @@ func TestManufacturerIDIsTheService(t *testing.T) {
 	}
 }
 
-func TestNoManufacturerIDNoProcessing(t *testing.T) {
-	srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, TmpDir: t.TempDir(), Log: slog.New(slog.NewTextHandler(io.Discard, nil))}).Handler())
-	defer srv.Close()
-	resp, err := http.Post(srv.URL+"/process", "application/json", strings.NewReader(`{"dataTypeVersion":"UStVA_2026","xml":"<Elster/>"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusInternalServerError {
-		t.Fatalf("status %d", resp.StatusCode)
-	}
-}
-
 func TestSentDataSetCarriesTheManufacturerID(t *testing.T) {
 	f := &fakeERiC{}
 	post(t, f, `{"dataTypeVersion":"UStVA_2026","xml":"`+withoutMarker+`"}`)
 	if !strings.Contains(f.got.XML, "<HerstellerID>12345</HerstellerID><DatenLieferant>") {
 		t.Fatalf("xml %s", f.got.XML)
+	}
+}
+
+func TestBadRequestsSayWhyWithoutQuotingTheBody(t *testing.T) {
+	cases := []struct {
+		name, method, path, body string
+		status                   int
+		want                     string
+	}{
+		{"empty body", "POST", "/process", ``, 400, "the request body is empty"},
+		{"syntax", "POST", "/process", `{"xml": SECRET}`, 400, "syntax error at byte 9"},
+		{"truncated", "POST", "/process", `{"xml": "SECRET`, 400, "ends in the middle"},
+		{"not an object", "POST", "/check", `["SECRET"]`, 400, "must be a JSON object"},
+		{"wrong type", "POST", "/process", `{"dataTypeVersion":"x","xml":"<a/>","send":{"certificate":"cGZ4","pin":"1","live":"SECRET"}}`, 400, "send.live must be a boolean, not a string"},
+		{"number for string", "POST", "/certificate", `{"certificate":"cGZ4","pin":123456789}`, 400, "pin must be a string, not a number"},
+		{"bad base64", "POST", "/certificate", `{"certificate":"SECRET!!","pin":"1"}`, 400, "not valid base64 (illegal data at byte 6)"},
+		{"bad query parameter", "GET", "/tax-offices?test=SECRET", ``, 400, "parameter test has an invalid format"},
+		{"unknown endpoint", "GET", "/SECRET", ``, 404, "no such endpoint"},
+		{"wrong method", "DELETE", "/process", ``, 405, "this endpoint accepts POST only"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			status, header, out := request(t, newServer(t, &fakeERiC{}), c.method, c.path, strings.NewReader(c.body))
+			msg, _ := out["error"].(string)
+			if status != c.status || !strings.Contains(msg, c.want) {
+				t.Fatalf("status %d, error %q; want %d, %q", status, msg, c.status, c.want)
+			}
+			if strings.Contains(msg, "SECRET") {
+				t.Fatalf("error quotes the request: %q", msg)
+			}
+			if ct := header.Get("Content-Type"); ct != "application/json" {
+				t.Fatalf("Content-Type %q", ct)
+			}
+		})
+	}
+}
+
+func TestWrongMethodNamesTheAllowedOnes(t *testing.T) {
+	status, header, _ := request(t, newServer(t, &fakeERiC{}), http.MethodPost, "/version", nil)
+	if status != http.StatusMethodNotAllowed || header.Get("Allow") != "GET" {
+		t.Fatalf("status %d, Allow %q", status, header.Get("Allow"))
+	}
+}
+
+type unsized struct{ io.Reader }
+
+func TestBodyOverTheLimitIs413(t *testing.T) {
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + strings.Repeat("x", 2048) + `"}`
+	cases := map[string]io.Reader{
+		"with Content-Length": strings.NewReader(body),
+		"chunked":             unsized{strings.NewReader(body)},
+	}
+	for name, r := range cases {
+		t.Run(name, func(t *testing.T) {
+			s := newServer(t, &fakeERiC{})
+			s.MaxBody = 1 << 10
+			status, header, out := request(t, s, http.MethodPost, "/process", r)
+			if status != http.StatusRequestEntityTooLarge || out["error"] != "the request body is larger than the limit of 1 KB" {
+				t.Fatalf("status %d, %v", status, out)
+			}
+			if header.Get("Content-Type") != "application/json" {
+				t.Fatalf("Content-Type %q", header.Get("Content-Type"))
+			}
+		})
+	}
+}
+
+func TestDefaultLimitTakesLargeDataSets(t *testing.T) {
+	f := &fakeERiC{}
+	xml := strings.Replace(withoutMarker, "x", strings.Repeat("x", 20<<20), 1)
+	status, out := post(t, f, `{"dataTypeVersion":"Bilanz_6.9","xml":"`+xml+`"}`)
+	if status != http.StatusOK || f.got == nil {
+		t.Fatalf("status %d, %v", status, out)
+	}
+}
+
+func TestParseSize(t *testing.T) {
+	good := map[string]int64{
+		"1048576": 1 << 20,
+		"512KB":   512 << 10,
+		"16MB":    16 << 20,
+		"16 mb":   16 << 20,
+		"16MiB":   16 << 20,
+		"2g":      2 << 30,
+		"100b":    100,
+	}
+	for in, want := range good {
+		if got, err := ParseSize(in); err != nil || got != want {
+			t.Errorf("%q: %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "MB", "0", "-1MB", "1.5MB", "16TB", "99999999999GB"} {
+		if got, err := ParseSize(in); err == nil {
+			t.Errorf("%q accepted as %d", in, got)
+		}
+	}
+	for n, want := range map[int64]string{32 << 20: "32 MB", 1 << 30: "1 GB", 3 << 10: "3 KB", 1536: "1536 bytes"} {
+		if got := FormatSize(n); got != want {
+			t.Errorf("%d: %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestPDFThatCannotBeReadIsReported(t *testing.T) {
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + withoutMarker + `","pdf":true}`
+	cases := []struct {
+		name      string
+		f         *fakeERiC
+		pdf, hint bool
+	}{
+		{"printed", &fakeERiC{pdf: []byte("%PDF-1.7")}, true, false},
+		{"not printed", &fakeERiC{}, false, true},
+		{"empty", &fakeERiC{pdf: []byte{}}, false, true},
+		{"not printed after a failed validation", &fakeERiC{code: 610301200}, false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var log bytes.Buffer
+			s := newServer(t, c.f)
+			s.Log = slog.New(slog.NewTextHandler(&log, nil))
+			status, _, out := request(t, s, http.MethodPost, "/process", strings.NewReader(body))
+			_, hasPDF := out["pdf"]
+			_, hasHint := out["pdfError"]
+			if status != http.StatusOK || hasPDF != c.pdf || hasHint != c.hint {
+				t.Fatalf("status %d, %v", status, out)
+			}
+			if logged := strings.Contains(log.String(), "level=ERROR msg=pdf"); logged != c.hint {
+				t.Fatalf("logged %v: %s", logged, log.String())
+			}
+		})
+	}
+}
+
+func TestCancelledRequestSendsNothing(t *testing.T) {
+	f := &fakeERiC{}
+	var log bytes.Buffer
+	s := &Server{ERiC: f, ManufacturerID: "12345", TmpDir: t.TempDir(), Log: slog.New(slog.NewJSONHandler(&log, nil))}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	body := `{"dataTypeVersion":"UStVA_2026","xml":"` + withMarker + `","send":{"certificate":"cGZ4","pin":"123456"}}`
+	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/process", strings.NewReader(body))
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != statusClientClosed || f.got != nil {
+		t.Fatalf("status %d, request %+v", w.Code, f.got)
+	}
+	if strings.Contains(log.String(), `"processed"`) || strings.Contains(log.String(), `"level":"ERROR"`) {
+		t.Errorf("a cancelled request is no error: %s", log.String())
+	}
+}
+
+func TestSpecIsServedAsJSON(t *testing.T) {
+	srv := httptest.NewServer((&Server{ERiC: &fakeERiC{}, ServiceVersion: "v1.4.2", Log: slog.Default()}).Handler())
+	defer srv.Close()
+	resp, err := http.Get(srv.URL + "/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "application/json" {
+		t.Fatalf("status %d, %s", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	var spec struct {
+		OpenAPI string `json:"openapi"`
+		Info    struct {
+			Version string `json:"version"`
+		} `json:"info"`
+		Paths map[string]map[string]struct {
+			OperationID string `json:"operationId"`
+		} `json:"paths"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&spec); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(spec.OpenAPI, "3.") || spec.Info.Version != "v1.4.2" || spec.Paths["/process"]["post"].OperationID != "process" || spec.Paths["/openapi.json"]["get"].OperationID != "specJSON" {
+		t.Fatalf("%+v", spec)
 	}
 }
