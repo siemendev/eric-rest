@@ -1,6 +1,7 @@
 ---
 bump: minor — new routes, fields, options and endpoints; every 1.0 route and field keeps working, only marked deprecated
 covers: |
+  40efe83 Keep /process passing a given dataTypeVersion on to ERiC
   6a4d673 Name the Deprecation date in the spec
   9fedcee Send the Deprecation header as an RFC 9745 date
   d616e13 Document the new routes and the deprecated ones
@@ -78,8 +79,10 @@ No backfill: the service is stateless.
 - The JSON findings, ticket and server fields were built from ERiC's documentation and hand-written fixtures, not
   from a real send. A server rejection in the other documented format (`EricGetErrormessagesFromXMLAnswer`) would
   leave `server` empty and log a warning; the raw XML is still returned.
-- 2.0 removes: the 1.0 routes, the `error` field of error bodies (use `detail`), `ok` on `/process`, and the
-  `ERIC_REST_LISTEN` alias. Error bodies then switch to `Content-Type: application/problem+json`.
+- 2.0 removes the 1.0 routes, the `error` field and the `ERIC_REST_LISTEN` alias; the upgrade entries are in
+  `upgrading/2.0/` (`v1-routes`, `error-field`, `eric-rest-listen`).
+- `/data-sets/*` turn a `dataTypeVersion` that contradicts the data set down with 400; the deprecated `/process`
+  passes it on to ERiC as 1.0 did.
 
 ## Users notice
 
@@ -92,20 +95,26 @@ No backfill: the service is stateless.
 
 ### Need to know
 
-- New, consistent routes: `POST /data-sets/validate`, `/data-sets/send`, `/data-sets/print`,
-  `/identifiers/check`, `/tax-numbers/convert`, `/certificates/inspect`, `/data-retrieval/decrypt`, and
-  `GET /states`, `/states/{state}/tax-offices`, `/test-tax-offices`, `/data-types/{dataTypeVersion}/selection-lists`.
-  The 1.0 routes keep working until 2.0 and answer with a `Deprecation` and a `Link` header naming their
-  successor. The new `/data-sets/*` routes answer a rejected data set with 422 (findings included) instead of
-  200 with `ok: false`.
+- `action` — Move to the new, consistent routes: `POST /data-sets/validate`, `/data-sets/send`,
+  `/data-sets/print`, `/identifiers/check`, `/tax-numbers/convert`, `/certificates/inspect`,
+  `/data-retrieval/decrypt`, and `GET /states`, `/states/{state}/tax-offices`, `/test-tax-offices`,
+  `/data-types/{dataTypeVersion}/selection-lists`. The 1.0 routes keep working until 2.0 and answer with a
+  `Deprecation` and a `Link` header naming their successor. The new `/data-sets/*` routes answer a rejected data
+  set with 422 (findings included) instead of 200 with `ok: false`.
+  Affects: everyone
   Docs: https://github.com/siemendev/eric-rest#deprecated-routes
 - Every error answer now carries the RFC 9457 fields `type`, `title`, `status`, `detail` plus `requestId`;
   `error` and `code` stay. Bad requests say what is wrong instead of "invalid request", and every error is JSON,
-  including unknown paths (404) and wrong methods (405). `error` is deprecated and goes away in 2.0.
+  including unknown paths (404) and wrong methods (405).
   Docs: https://github.com/siemendev/eric-rest#errors
+- `action` — Read `detail` instead of `error` in error answers; `error` goes away in 2.0, and error answers then
+  come as `application/problem+json`.
+  Affects: clients that read `error` or check the content type of error answers
 - The request body limit went from a fixed 4 MB to 32 MB, configurable with `ERIC_MAX_BODY`; a larger body gets a
   413 instead of a 400.
-- `ERIC_REST_LISTEN` is renamed to `ERIC_LISTEN`. The old name still works and logs a warning; it goes away in 2.0.
+- `action` — Rename `ERIC_REST_LISTEN` to `ERIC_LISTEN`. The old name still works and logs a warning; it goes away
+  in 2.0.
+  Affects: setups that set ERIC_REST_LISTEN
 - A request whose client gave up while waiting for ERiC is no longer run, so a send whose caller is gone does not
   go out. ERiC calls still run one at a time per instance; the README now says so.
 
