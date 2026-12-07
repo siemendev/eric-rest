@@ -227,6 +227,15 @@ func TestDataTypeVersionIsDerived(t *testing.T) {
 	}
 }
 
+func TestProcessPassesAGivenDataTypeVersionOn(t *testing.T) {
+	f := &fakeERiC{}
+	body := `{"dataTypeVersion":"UStVA_2025","xml":` + jsonString(ustva2026) + `}`
+	w := answer(newServer(t, f), httptest.NewRequest(http.MethodPost, "/process", strings.NewReader(body)))
+	if w.Code != 200 || f.got == nil || f.got.DataTypeVersion != "UStVA_2025" {
+		t.Fatalf("status %d, ERiC got %+v", w.Code, f.got)
+	}
+}
+
 func TestDataTypeVersionMustFit(t *testing.T) {
 	cases := []struct {
 		name, path, body, detail string
@@ -234,7 +243,6 @@ func TestDataTypeVersionMustFit(t *testing.T) {
 		{"contradicts", "/data-sets/validate", `{"dataTypeVersion":"UStVA_2025","xml":` + jsonString(ustva2026) + `}`, "contradicts the data set, which is UStVA_2026"},
 		{"contradicts on send", "/data-sets/send", sendBodyFor(ustva2026, `,"dataTypeVersion":"ESt_2026"`), "contradicts the data set"},
 		{"contradicts on print", "/data-sets/print", `{"dataTypeVersion":"UStVA_2025","xml":` + jsonString(ustva2026) + `}`, "contradicts the data set"},
-		{"contradicts on /process", "/process", `{"dataTypeVersion":"UStVA_2025","xml":` + jsonString(ustva2026) + `}`, "contradicts the data set"},
 		{"not derivable", "/data-sets/validate", `{"xml":` + jsonString(withoutMarker) + `}`, "dataTypeVersion is required"},
 		{"not derivable on /process", "/process", `{"xml":` + jsonString(withoutMarker) + `}`, "dataTypeVersion is required"},
 	}

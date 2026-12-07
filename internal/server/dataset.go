@@ -21,6 +21,8 @@ type dataSet struct {
 	live                 bool
 	// liveField names the live flag in messages: send.live on /process, live on /data-sets/send.
 	liveField string
+	// trustGiven passes a given dataTypeVersion to ERiC as 1.0's /process did, even where the data set says otherwise.
+	trustGiven bool
 }
 
 // run hands the data set to ERiC and reads what it answered into a ProcessResult; Ok is left to the caller.
@@ -30,7 +32,10 @@ func (s *Server) run(ctx context.Context, d dataSet) (api.ProcessResult, *proble
 		p := badRequest(err.Error())
 		return api.ProcessResult{}, &p
 	}
-	dtv, p := dataTypeVersion(strings.TrimSpace(d.dataTypeVersion), d.xml)
+	dtv, p := strings.TrimSpace(d.dataTypeVersion), (*problem)(nil)
+	if dtv == "" || !d.trustGiven {
+		dtv, p = dataTypeVersion(dtv, d.xml)
+	}
 	if p != nil {
 		return api.ProcessResult{}, p
 	}
@@ -125,7 +130,7 @@ func (s *Server) Process(ctx context.Context, request api.ProcessRequestObject) 
 	if req == nil || req.Xml == "" {
 		return badRequest("xml is required"), nil
 	}
-	d := dataSet{dataTypeVersion: value(req.DataTypeVersion), xml: req.Xml, pdf: req.Pdf != nil && *req.Pdf, liveField: "send.live"}
+	d := dataSet{dataTypeVersion: value(req.DataTypeVersion), xml: req.Xml, pdf: req.Pdf != nil && *req.Pdf, liveField: "send.live", trustGiven: true}
 	if send := req.Send; send != nil {
 		if len(send.Certificate) == 0 {
 			return badRequest("send.certificate is required"), nil

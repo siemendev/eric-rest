@@ -189,7 +189,8 @@ Nutzdaten root element, the way ERiC's Datenartversionmatrix names them. That co
 Verfahren except E-Bilanz (its taxonomy is not in the XML), `IBANMeldung` and the `ElsterLohn2` notifications; the
 annual returns from the year they moved to the new Nutzdaten structure (2019 to 2021, depending on the return);
 UStVA and LStA from 2021; and `KapEStInvStG` from 2022. A data set eric-rest cannot name needs `dataTypeVersion`;
-without it the answer is `400`. A `dataTypeVersion` that contradicts the data set is a `400` too.
+without it the answer is `400`. On the `/data-sets` routes a `dataTypeVersion` that contradicts the data set is a
+`400` too; the deprecated `/process` passes it on to ERiC as before.
 
 Around that, ERiC's helpers, answered as JSON:
 

@@ -195,7 +195,7 @@ type DataSetResult struct {
 // the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 // as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 // older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-// data set.
+// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
 //
 // Example: UStVA_2026
 type DataTypeVersion = string
@@ -338,7 +338,7 @@ type PrintRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set.
+	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
 	//
 	//
 	// Example: UStVA_2026
@@ -355,7 +355,7 @@ type ProcessRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set.
+	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
 	//
 	//
 	// Example: UStVA_2026
@@ -504,7 +504,7 @@ type SendRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set.
+	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
 	//
 	//
 	// Example: UStVA_2026
@@ -624,7 +624,7 @@ type ValidateRequest struct {
 	// the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
 	// as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
 	// older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-	// data set.
+	// data set, except on the deprecated `/process`, which passes it on to ERiC as before.
 	//
 	//
 	// Example: UStVA_2026

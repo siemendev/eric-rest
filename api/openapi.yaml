@@ -728,7 +728,7 @@ components:
         the TransferHeader's `Verfahren` and `DatenArt` and the `version` attribute of the Nutzdaten root element,
         as ERiC's Datenartversionmatrix lists them. Where that does not name it, for example for E-Bilanz or the
         older years' data sets, a request without it is answered with `400`; so is one whose value contradicts the
-        data set.
+        data set, except on the deprecated `/process`, which passes it on to ERiC as before.
       example: UStVA_2026
     ValidateRequest:
       type: object
