@@ -60,7 +60,7 @@ RUN curl -fsSLo /tmp/eric.jar "https://download.elster.de/download/eric/eric_${E
     && if [ -n "$ERIC_PLUGINS" ]; then echo "custom$suffix"; else echo "$ERIC_PACKAGE$suffix"; fi > /out/ERIC_PACKAGE \
     && rm -rf /tmp/eric /tmp/eric.jar
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
 ARG VERSION
 WORKDIR /src
 COPY go.mod go.sum ./
